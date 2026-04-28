@@ -1,0 +1,38 @@
+# https://github.com/go-task/task
+version: "3"
+
+vars:
+  TEX_DIR: tex
+  MAIN_TEX: clothoid.tex
+  OUTPUT_PDF: clothoid.pdf
+
+tasks:
+  pdf:
+    desc: Build PDF using local pdflatex + biber
+    preconditions:
+      - sh: command -v pdflatex >/dev/null 2>&1
+        msg: pdflatex is not installed. Install TeX Live or use 'task docker'.
+      - sh: command -v biber >/dev/null 2>&1
+        msg: biber is not installed. Install TeX Live or use 'task docker'.
+    cmds:
+      - make pdf
+
+  docker:
+    desc: Build PDF inside Docker (no local LaTeX required)
+    aliases:
+      - build
+    preconditions:
+      - sh: command -v docker >/dev/null 2>&1
+        msg: docker is not installed. Please install Docker from https://docs.docker.com/get-docker/
+    cmds:
+      - make docker
+
+  clean:
+    desc: Remove auxiliary LaTeX files
+    cmds:
+      - make clean
+
+  distclean:
+    desc: Remove auxiliary files and the generated PDF
+    cmds:
+      - make distclean
