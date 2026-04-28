@@ -2,37 +2,96 @@
 version: "3"
 
 vars:
+  ROOT_DIR: .
+  DOCKER_IMAGE: clothoid-latex
   TEX_DIR: tex
   MAIN_TEX: clothoid.tex
   OUTPUT_PDF: clothoid.pdf
+  AUX_FILES: >-
+    *.aux *.bbl *.bcf *.blg *.fdb_latexmk *.fls
+    *.log *.out *.run.xml *.synctex.gz *.toc *.lof *.lot
+  CHAPTER_AUX: chapters/*.aux
+  GENERATED_FILES: cornu.dat clothoid_arc.dat clothoid_a2.dat clothoid_path.dat
 
 tasks:
+  default:
+    desc: Build the PDF (uses local toolchain if available, otherwise Docker)
+    deps:
+      - pdf
+
   pdf:
     desc: Build PDF using local pdflatex + biber
+    dir: "{{.TEX_DIR}}"
     preconditions:
       - sh: command -v pdflatex >/dev/null 2>&1
-        msg: pdflatex is not installed. Install TeX Live or use 'task docker'.
+        msg: "pdflatex is not installed. Install TeX Live or use 'task docker'."
       - sh: command -v biber >/dev/null 2>&1
-        msg: biber is not installed. Install TeX Live or use 'task docker'.
+        msg: "biber is not installed. Install TeX Live or use 'task docker'."
+    sources:
+      - "{{.MAIN_TEX}}"
+      - chapters/*.tex
+      - references.bib
+      - ../*.py
+    generates:
+      - "{{.OUTPUT_PDF}}"
     cmds:
-      - make pdf
+      - |
+        echo "==> Compiling {{.MAIN_TEX}} with pdflatex + biber …"
+        pdflatex -interaction=nonstopmode {{.MAIN_TEX}}
+        biber {{.MAIN_TEX | replace ".tex" ""}}
+        pdflatex -interaction=nonstopmode {{.MAIN_TEX}}
+        pdflatex -interaction=nonstopmode {{.MAIN_TEX}}
+        echo "==> Done: {{.OUTPUT_PDF}}"
+
+  docker-build:
+    desc: Build the Docker image
+    dir: "{{.ROOT_DIR}}"
+    preconditions:
+      - sh: command -v docker >/dev/null 2>&1
+        msg: "docker is not installed. Install Docker from https://docs.docker.com/get-docker/"
+    sources:
+      - Dockerfile
+      - .dockerignore
+    generates:
+      - .docker-image-{{.DOCKER_IMAGE}}
+    status:
+      - docker image inspect {{.DOCKER_IMAGE}} >/dev/null 2>&1
+    cmds:
+      - docker build -t {{.DOCKER_IMAGE}} .
+      - touch .docker-image-{{.DOCKER_IMAGE}}
 
   docker:
     desc: Build PDF inside Docker (no local LaTeX required)
+    dir: "{{.ROOT_DIR}}"
     aliases:
       - build
+    deps:
+      - docker-build
     preconditions:
       - sh: command -v docker >/dev/null 2>&1
-        msg: docker is not installed. Please install Docker from https://docs.docker.com/get-docker/
+        msg: "docker is not installed. Install Docker from https://docs.docker.com/get-docker/"
+    sources:
+      - "{{.TEX_DIR}}/{{.MAIN_TEX}}"
+      - "{{.TEX_DIR}}/chapters/*.tex"
+      - "{{.TEX_DIR}}/references.bib"
+    generates:
+      - "{{.TEX_DIR}}/{{.OUTPUT_PDF}}"
     cmds:
-      - make docker
+      - |
+        echo "==> Building PDF inside Docker …"
+        docker run --rm -v "$(pwd)/{{.TEX_DIR}}:/workspace" {{.DOCKER_IMAGE}}
+        echo "==> Done: {{.TEX_DIR}}/{{.OUTPUT_PDF}}"
 
   clean:
     desc: Remove auxiliary LaTeX files
+    dir: "{{.TEX_DIR}}"
     cmds:
-      - make clean
+      - rm -f {{.AUX_FILES}} {{.CHAPTER_AUX}} {{.GENERATED_FILES}}
 
   distclean:
     desc: Remove auxiliary files and the generated PDF
+    deps:
+      - clean
+    dir: "{{.TEX_DIR}}"
     cmds:
-      - make distclean
+      - rm -f {{.OUTPUT_PDF}}
