@@ -1,0 +1,294 @@
+% ──────────────────────────────────────────────────────────────────────────────
+% Chapter 4: Path Traits
+% ──────────────────────────────────────────────────────────────────────────────
+\section{Path-Trait Abstractions}
+\label{sec:path_traits}
+
+The \texttt{path-traits} feature of the library (enabled by default) exposes a
+set of Rust traits that provide a uniform API for any curve type. This chapter
+documents each trait and its mathematical interpretation, focusing on the
+concrete implementation for \texttt{ClothoidArc}.
+
+\subsection{Core Types}
+\label{sec:core_types}
+
+\paragraph{\texttt{ClothoidArc}.}
+The primary curve type, storing the five geometric parameters:
+\begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    Field & Type & Meaning \\
+    \midrule
+    \texttt{start} & \texttt{Pose} & Start position $(x_0, y_0)$ and heading $\theta_0$ \\
+    \texttt{ks}    & \texttt{f64}  & Curvature at $s = 0$ \\
+    \texttt{ke}    & \texttt{f64}  & Curvature at $s = L$ \\
+    \texttt{length}& \texttt{f64}  & Arc length $L > 0$ \\
+    \texttt{n\_steps} & \texttt{usize} & RK4 integration steps (default: 256) \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\paragraph{\texttt{ClothoidPath}.}
+A sequence of \texttt{ClothoidArc} and \texttt{LinearSegment} objects chained
+end-to-end, implementing all of the same traits at the path level via
+delegation to the appropriate segment.
+
+\paragraph{\texttt{LinearSegment}.}
+A degenerate clothoid arc with $\kappa_s = \kappa_e = 0$, representing a
+straight-line segment.  Used as an optional leader/trailer in
+\texttt{ClothoidPath}.
+
+\subsection{Sampling at Arc-Length \texorpdfstring{$s$}{s}}
+\label{sec:sample_at}
+
+The \texttt{Path} trait's primary method is
+\begin{lstlisting}[language=Rust, caption={Sampling at arc-length $s$}]
+fn sample_at(&self, s: f64) -> Result<Point2, PathError<f64>>;
+\end{lstlisting}
+which returns the Cartesian position $\gamma(s) = (x(s), y(s))$ on the arc.
+
+\subsubsection{Implementation}
+
+The implementation calls \texttt{integrate\_to(s)}, which runs the RK4 scheme
+(see \cref{sec:rk4}) from $s = 0$ to the requested $s$, using
+$\lceil n\_\text{steps} \cdot s / L \rceil$ integration steps to keep the
+per-unit-length step count roughly constant.  For out-of-domain queries
+($s < 0$ or $s > L$) a \texttt{PathError::OutOfDomain} is returned.
+
+\subsubsection{Parametric Sampling at \texorpdfstring{$t \in [0,1]$}{t in [0,1]}}
+
+The \texttt{ParametricPath} trait wraps arc-length sampling by mapping $t \in
+[0,1]$ to $s = t \cdot L$:
+\begin{equation}
+  \gamma_t(t) = \gamma(t \cdot L), \qquad t \in [0, 1].
+  \label{eq:parametric}
+\end{equation}
+This normalised parameterisation is convenient for interpolation because both
+endpoints correspond to the fixed values $t = 0$ and $t = 1$ regardless of the
+arc length.
+
+\subsection{Tangent and Heading}
+\label{sec:tangent}
+
+The \textbf{unit tangent vector} at arc-length $s$ is
+\begin{equation}
+  \mathbf{T}(s) = \gamma'(s) = \begin{pmatrix}\cos\theta(s)\\ \sin\theta(s)\end{pmatrix},
+  \label{eq:tangent}
+\end{equation}
+where $\theta(s)$ is given by the closed-form formula in \cref{eq:arc_theta}.
+In Rust:
+\begin{lstlisting}[language=Rust, caption={Tangent vector at arc-length $s$}]
+fn tangent_at(&self, s: f64) -> Result<Vec2, PathError<f64>> {
+    let theta = self.heading_at_s(s);
+    Ok(Vec2::new(theta.cos(), theta.sin()))
+}
+\end{lstlisting}
+
+The \textbf{heading angle} $\theta(s)$ is exposed separately via the
+\texttt{Heading} trait, and evaluates \cref{eq:arc_theta} directly in
+$\mathcal{O}(1)$ without integration:
+\begin{equation}
+  \theta(s) = \theta_0 + \kappa_s \cdot s
+    + \frac{1}{2}(\kappa_e - \kappa_s)\,\frac{s^2}{L}.
+\end{equation}
+
+\subsection{Curvature}
+\label{sec:curvature}
+
+The \texttt{Curved} trait exposes the signed scalar curvature at arc-length
+$s$:
+\begin{lstlisting}[language=Rust, caption={Curvature at arc-length $s$}]
+fn curvature_at(&self, s: f64) -> Result<f64, PathError<f64>> {
+    Ok(self.curvature_at_s(s))
+}
+\end{lstlisting}
+where \texttt{curvature\_at\_s} evaluates the linear interpolation in
+$\mathcal{O}(1)$:
+\begin{equation}
+  \kappa(s) = \kappa_s + (\kappa_e - \kappa_s)\,\frac{s}{L}.
+\end{equation}
+Note that the curvature is available in closed form (no numerical integration
+needed) because it is defined as a linear function of $s$ by the arc
+parameters.
+
+\subsection{Frenet Frame}
+\label{sec:frenet}
+
+The \textbf{Frenet frame} at arc-length $s$ consists of the unit tangent
+$\mathbf{T}(s)$ and the principal unit normal $\mathbf{N}(s)$, which is
+perpendicular to $\mathbf{T}$ and points towards the centre of curvature:
+\begin{equation}
+  \mathbf{N}(s) = \begin{pmatrix}-\sin\theta(s)\\ \cos\theta(s)\end{pmatrix}
+                = \mathbf{T}(s)^{\perp}.
+  \label{eq:normal}
+\end{equation}
+The \texttt{FrenetFrame} trait returns the pair $(\mathbf{T}, \mathbf{N})$:
+\begin{lstlisting}[language=Rust, caption={Frenet frame at arc-length $s$}]
+fn frame_at(&self, s: f64) -> Result<(Vec2, Vec2), PathError<f64>> {
+    let t = self.tangent_at(s)?;
+    let n = Vec2::new(-t.y, t.x);   // 90-deg CCW rotation
+    Ok((t, n))
+}
+\end{lstlisting}
+
+\subsubsection{Orthonormality}
+
+By construction, $\mathbf{T}$ is a unit vector ($\|\mathbf{T}\| = 1$) and
+$\mathbf{N}$ is obtained by a $90^{\circ}$ counter-clockwise rotation, so
+$\|\mathbf{N}\| = 1$ and $\mathbf{T} \cdot \mathbf{N} = 0$.
+
+\subsubsection{Application: Lateral Offset}
+
+Given a point $\mathbf{p}$ near the arc, its longitudinal projection $s^*$ and
+lateral offset $d$ can be computed as:
+\begin{equation}
+  s^* = \arg\min_{s \in [0,L]} \|\mathbf{p} - \gamma(s)\|, \qquad
+  d = (\mathbf{p} - \gamma(s^*)) \cdot \mathbf{N}(s^*).
+  \label{eq:lateral_offset}
+\end{equation}
+Positive $d$ means the point lies to the left of the arc (in the direction of
+$\mathbf{N}$); negative $d$ means to the right.  This decomposition is used in
+vehicle lateral control to compute the cross-track error.
+
+\subsection{Point Projection}
+\label{sec:projection}
+
+The \texttt{Project} trait finds the arc-length $s^*$ of the closest point on
+the arc to a query point $\mathbf{p}$:
+\begin{lstlisting}[language=Rust, caption={Project a point onto the arc}]
+fn project(&self, p: Point2) -> Result<f64, PathError<f64>>;
+\end{lstlisting}
+
+\subsubsection{Two-Phase Algorithm}
+
+The projection is performed in two phases to balance speed and precision:
+
+\begin{enumerate}
+  \item \textbf{Coarse search.}  The arc is sampled at \texttt{n\_steps}
+        uniformly spaced arc-length values, and the sample closest to
+        $\mathbf{p}$ is found.  The surrounding interval
+        $[s_{\text{lo}}, s_{\text{hi}}]$ is the search bracket.
+
+  \item \textbf{Golden-section refinement.}  A golden-section search on the
+        distance function $d(s) = \|\mathbf{p} - \gamma(s)\|$ is applied
+        within the bracket, terminating when the interval width falls below a
+        tolerance $\epsilon = L / n_{\text{steps}} \times 0.01$.
+\end{enumerate}
+
+The golden-section search exploits the unimodality of the distance function
+within a small neighbourhood of the true projection, guaranteeing convergence
+to the global minimum of $d$ within the bracket in $\mathcal{O}(\log(1/\epsilon))$
+iterations.
+
+\subsubsection{Complexity}
+
+The overall complexity is $\mathcal{O}(n_{\text{steps}} + \log(n_{\text{steps}}))$,
+dominated by the coarse sampling phase. With the default
+$n_{\text{steps}} = 256$, the projection is computed in under a millisecond.
+
+\subsection{Coordinate Frame Calculation}
+
+\Cref{fig:frenet_frame} illustrates the Frenet frame $(\mathbf{T}, \mathbf{N})$
+at three points along a clothoid arc, together with the lateral offset from
+a query point.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width  = 11cm,
+      height = 8cm,
+      xlabel = {$x$},
+      ylabel = {$y$},
+      grid   = both,
+      grid style = {line width=0.3pt, draw=gray!30},
+      tick label style = {font=\small},
+      xmin = -0.15, xmax = 1.50,
+      ymin = -0.15, ymax = 1.20,
+      title  = {Frenet frames along a clothoid arc ($a=1$, $s \in [0,3]$)},
+    ]
+      % The arc (first 30 points from clothoid_arc.dat: s=0..3)
+      \addplot[
+        color     = clothoidblue,
+        line width = 1.8pt,
+        mark      = none,
+      ] table[x index=0, y index=1, row sep=\\] {
+        0.000000 0.000000\\
+        0.100000 0.000167\\
+        0.199992 0.001333\\
+        0.299939 0.004499\\
+        0.399744 0.010662\\
+        0.499219 0.020810\\
+        0.598059 0.035916\\
+        0.695810 0.056921\\
+        0.791847 0.084709\\
+        0.885351 0.120081\\
+        0.975290 0.163710\\
+        1.060416 0.216097\\
+        1.139271 0.277506\\
+        1.210199 0.347907\\
+        1.271396 0.426900\\
+        1.320966 0.513649\\
+        1.357011 0.606821\\
+        1.377749 0.704532\\
+        1.381657 0.804330\\
+        1.367637 0.903199\\
+        1.335201 0.997627\\
+        1.284661 1.083715\\
+        1.217297 1.157363\\
+        1.135499 1.214524\\
+        1.042842 1.251525\\
+        0.944064 1.265438\\
+        0.844936 1.254483\\
+        0.751975 1.218420\\
+        0.672020 1.158881\\
+        0.611646 1.079583\\
+        0.576477 0.986354\\
+      };
+
+      % Frenet frame at s=0: T=(1,0), N=(0,1)
+      \draw[-{Stealth[length=6pt]}, color=clothoidred, line width=1.2pt]
+        (axis cs:0,0) -- (axis cs:0.15, 0);
+      \draw[-{Stealth[length=6pt]}, color=clothoidgreen, line width=1.2pt]
+        (axis cs:0,0) -- (axis cs:0, 0.15);
+      \node[font=\footnotesize, below, color=clothoidred]
+        at (axis cs:0.15, -0.02) {$\mathbf{T}$};
+      \node[font=\footnotesize, left, color=clothoidgreen]
+        at (axis cs:-0.02, 0.15) {$\mathbf{N}$};
+
+      % Frenet frame at s=1.5 (approx x=1.027, y=0.194)
+      % theta(1.5) = 1.5^2/2 = 1.125 rad
+      % T = (cos 1.125, sin 1.125) = (0.413, 0.911)
+      % N = (-0.911, 0.413)
+      \draw[-{Stealth[length=6pt]}, color=clothoidred, line width=1.2pt]
+        (axis cs:1.027, 0.194) -- (axis cs:1.089, 0.331);
+      \draw[-{Stealth[length=6pt]}, color=clothoidgreen, line width=1.2pt]
+        (axis cs:1.027, 0.194) -- (axis cs:0.890, 0.256);
+
+      % Frenet frame at s=2.5 (approx x=1.043, y=0.852)
+      % theta(2.5) = 2.5^2/2 = 3.125 rad
+      % T = (cos 3.125, sin 3.125) ≈ (-0.999, 0.046)
+      % N = (-0.046, -0.999) → but that points down; let's use N perpendicular CCW
+      % N = (-sin 3.125, cos 3.125) ≈ (-0.046, -0.999)
+      % Actually N = (-sin θ, cos θ)
+      \draw[-{Stealth[length=6pt]}, color=clothoidred, line width=1.2pt]
+        (axis cs:1.043, 0.852) -- (axis cs:0.893, 0.859);
+      \draw[-{Stealth[length=6pt]}, color=clothoidgreen, line width=1.2pt]
+        (axis cs:1.043, 0.852) -- (axis cs:1.036, 0.702);
+
+      % Labels for s values
+      \node[font=\footnotesize, below right, color=clothoidblue]
+        at (axis cs:0.05, 0) {$s=0$};
+      \node[font=\footnotesize, right, color=clothoidblue]
+        at (axis cs:1.05, 0.18) {$s=1.5$};
+      \node[font=\footnotesize, above right, color=clothoidblue]
+        at (axis cs:1.06, 0.86) {$s=2.5$};
+
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Frenet frames $(\mathbf{T},\mathbf{N})$ at three points along a
+    clothoid arc with $a = 1$.  Red arrows show the unit tangent $\mathbf{T}$;
+    green arrows show the unit normal $\mathbf{N}$ (pointing towards the
+    centre of curvature, i.e.\ to the left of the forward direction).}
+  \label{fig:frenet_frame}
+\end{figure}

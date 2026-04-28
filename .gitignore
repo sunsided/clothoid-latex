@@ -1,0 +1,30 @@
+# LaTeX build artifacts
+tex/*.aux
+tex/*.bbl
+tex/*.bcf
+tex/*.blg
+tex/*.fdb_latexmk
+tex/*.fls
+tex/*.log
+tex/*.out
+tex/*.pdf
+tex/*.run.xml
+tex/*.synctex.gz
+tex/*.toc
+tex/*.lof
+tex/*.lot
+tex/_minted-*
+tex/auto/
+tex/chapters/*.aux
+
+# Generated data files (embedded via filecontents)
+tex/cornu.dat
+tex/clothoid_arc.dat
+tex/clothoid_a2.dat
+tex/clothoid_path.dat
+
+# Build artifacts at root level
+build/
+
+# Docker
+.docker/
