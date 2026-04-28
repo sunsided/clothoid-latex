@@ -107,7 +107,7 @@ Each adjacent pair of arcs with opposite curvature signs incurs a penalty:
 
 \paragraph{Symmetry.}
 When the task is mirror-symmetric (start and end poses are reflections of each
-other), the symmetry penalty penalises deviation from the symmetric solution.
+other), the symmetry penalty penalizes deviation from the symmetric solution.
 
 The default weights (from \texttt{PlanObjective::recommended()}) are
 summarised in \cref{tab:weights}.
@@ -140,7 +140,7 @@ summarised in \cref{tab:weights}.
 \subsubsection{Mathematical Background}
 
 The Nelder--Mead method~\cite{nelder1965simplex} is a derivative-free
-minimisation algorithm for functions of $n$ real variables. It maintains a
+minimization algorithm for functions of $n$ real variables. It maintains a
 \emph{simplex} of $n + 1$ vertices $\{\mathbf{x}^{(1)}, \ldots, \mathbf{x}^{(n+1)}\}$
 in $\mathbb{R}^n$ and iteratively replaces the worst vertex by a new point
 constructed from reflections, expansions, contractions, or a global shrink.
@@ -177,7 +177,7 @@ performed:
   \label{alg:nelder_mead}
   \begin{algorithmic}[1]
     \Require{objective $J$, initial point $\mathbf{x}_0$, max evaluations $T$}
-    \Ensure{approximate minimiser $\mathbf{x}^*$}
+    \Ensure{approximate minimizer $\mathbf{x}^*$}
     \State Construct initial simplex: $\mathbf{x}^{(1)} \gets \mathbf{x}_0$;
            for $i = 2,\ldots,n+1$: $\mathbf{x}^{(i)} \gets \mathbf{x}_0 + \delta \mathbf{e}_{i-1}$
     \State Evaluate $J(\mathbf{x}^{(i)})$ for all $i$; sort vertices

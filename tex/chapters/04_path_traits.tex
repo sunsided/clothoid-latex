@@ -63,7 +63,7 @@ The \texttt{ParametricPath} trait wraps arc-length sampling by mapping $t \in
   \gamma_t(t) = \gamma(t \cdot L), \qquad t \in [0, 1].
   \label{eq:parametric}
 \end{equation}
-This normalised parameterisation is convenient for interpolation because both
+This normalized parameterization is convenient for interpolation because both
 endpoints correspond to the fixed values $t = 0$ and $t = 1$ regardless of the
 arc length.
 
@@ -116,7 +116,7 @@ parameters.
 
 The \textbf{Frenet frame} at arc-length $s$ consists of the unit tangent
 $\mathbf{T}(s)$ and the principal unit normal $\mathbf{N}(s)$, which is
-perpendicular to $\mathbf{T}$ and points towards the centre of curvature:
+perpendicular to $\mathbf{T}$ and points towards the center of curvature:
 \begin{equation}
   \mathbf{N}(s) = \begin{pmatrix}-\sin\theta(s)\\ \cos\theta(s)\end{pmatrix}
                 = \mathbf{T}(s)^{\perp}.
@@ -289,6 +289,6 @@ a query point.
   \caption{Frenet frames $(\mathbf{T},\mathbf{N})$ at three points along a
     clothoid arc with $a = 1$.  Red arrows show the unit tangent $\mathbf{T}$;
     green arrows show the unit normal $\mathbf{N}$ (pointing towards the
-    centre of curvature, i.e.\ to the left of the forward direction).}
+    center of curvature, i.e.\ to the left of the forward direction).}
   \label{fig:frenet_frame}
 \end{figure}
