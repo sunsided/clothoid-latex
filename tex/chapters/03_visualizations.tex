@@ -208,8 +208,10 @@ x y
 $s = -4.5$ to $s = 4.5$ with parameter $a = 1$.  The curve starts at the
 lower-left focus of the spiral and passes through the origin at $s = 0$, then
 spirals towards the upper-right focus.  Each focus lies at
-$(C(\infty), S(\infty)) = (\tfrac{1}{2}, \tfrac{1}{2})$ (or its
-negation), the limiting value of the Fresnel integrals.
+$(\tfrac{\sqrt{\pi}}{2}, \tfrac{\sqrt{\pi}}{2}) \approx (0.886, 0.886)$ (or its
+negation), obtained by scaling the limiting Fresnel integral values
+$C(\infty) = S(\infty) = \tfrac{1}{2}$ by the factor $\sqrt{\pi}$ from the
+parameterization $x(s) = a\sqrt{\pi}\,C(s/(\sqrt{\pi}a))$.
 
 \begin{figure}[htb]
   \centering
@@ -245,20 +247,18 @@ negation), the limiting value of the Fresnel integrals.
       \addplot[
         only marks, mark = square*, mark size = 2.5pt,
         color = clothoidgreen,
-      ] coordinates {(0.5, 0.5) (-0.5, -0.5)};
+      ] coordinates {(0.8862, 0.8862) (-0.8862, -0.8862)};
 
       % Annotation: origin
       \node[font=\small, above right, color=clothoidred]
         at (axis cs:0.02, 0.02) {$s=0$};
 
-      % Annotation: focus
-      \node[font=\small, below right, color=clothoidgreen]
-        at (axis cs:0.52, 0.5) {$(\tfrac{1}{2},\tfrac{1}{2})$};
+
     \end{axis}
   \end{tikzpicture}
   \caption{The Cornu spiral (Euler spiral) for $a = 1$.  The red dot marks the
     origin $s = 0$; the green squares mark the asymptotic focus points at
-    $(\pm\tfrac{1}{2}, \pm\tfrac{1}{2})$.}
+    $(\pm\tfrac{\sqrt{\pi}}{2}, \pm\tfrac{\sqrt{\pi}}{2}) \approx (\pm 0.886, \pm 0.886)$.}
   \label{fig:cornu}
 \end{figure}
 
@@ -351,16 +351,12 @@ the curvature increases linearly.
 
 % ── Figure 3: Multi-segment clothoid path ─────────────────────────────────────
 
-\subsection{Multi-Segment Clothoid Path}
+\subsection{Comparison of Clothoid Arcs}
 \label{sec:fig_path}
 
-In path planning, multiple clothoid arcs are chained to form a smooth path
-between two poses.  \Cref{fig:path} illustrates two clothoid arcs joined at a
-G$^1$ junction, transitioning from a start pose (facing right) to an end pose
-(facing upper-right), similar to the output of the clothoid path fitter.
-
-Two arcs are shown for two different values of $a$, demonstrating how a larger
-scaling parameter produces a gentler, wider curve.
+\Cref{fig:path} compares two single clothoid arcs with different scaling
+parameters, demonstrating how a larger parameter produces a gentler, wider
+curve.
 
 \begin{figure}[htb]
   \centering
@@ -419,58 +415,3 @@ scaling parameter produces a gentler, wider curve.
 \end{figure}
 
 \FloatBarrier
-
-\subsection{Relationship Between Arc Length and Turn Angle}
-\label{sec:arc_length_angle}
-
-\Cref{fig:turn_angle} illustrates how the total turn angle $\Delta\theta$
-accumulated by a clothoid arc depends on the arc length $L$ and the scaling
-parameter $a$.  From \cref{eq:direction_angle}, with $\theta_0 = 0$ and
-$\kappa_s = 0$:
-\begin{equation}
-  \Delta\theta = \theta(L) = \frac{L^2}{2a^2}.
-  \label{eq:turn_angle}
-\end{equation}
-For a given desired turn angle, the required arc length scales as
-$L = a\sqrt{2\Delta\theta}$.
-
-\begin{figure}[htb]
-  \centering
-  \begin{tikzpicture}
-    \begin{axis}[
-      width  = 10cm,
-      height = 6cm,
-      xlabel = {Arc length $L$},
-      ylabel = {Turn angle $\Delta\theta$ (rad)},
-      grid   = both,
-      grid style = {line width=0.3pt, draw=gray!30},
-      tick label style = {font=\small},
-      xmin = 0, xmax = 5,
-      ymin = 0, ymax = 8,
-      legend pos = north west,
-    ]
-      \addplot[color=clothoidblue, line width=1.5pt, domain=0:5, samples=100]
-        {x^2 / (2 * 1^2)};
-      \addlegendentry{$a = 1$}
-
-      \addplot[color=clothoidorange, line width=1.5pt, domain=0:5, samples=100,
-               dashed]
-        {x^2 / (2 * 2^2)};
-      \addlegendentry{$a = 2$}
-
-      \addplot[color=clothoidred, line width=1.5pt, domain=0:5, samples=100,
-               dotted]
-        {x^2 / (2 * 0.5^2)};
-      \addlegendentry{$a = 0.5$}
-
-      % Reference line at pi
-      \draw[dashed, gray, line width=0.8pt]
-        (axis cs:0, 3.14159) -- (axis cs:5, 3.14159);
-      \node[font=\small, right, gray] at (axis cs:5, 3.14159) {$\pi$};
-    \end{axis}
-  \end{tikzpicture}
-  \caption{Total turn angle $\Delta\theta = L^2/(2a^2)$ as a function of arc
-    length $L$ for three values of the scaling parameter $a$.  A smaller $a$
-    yields a tighter spiral that accumulates angle faster.}
-  \label{fig:turn_angle}
-\end{figure}

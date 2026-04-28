@@ -186,7 +186,7 @@ The overall complexity is $\mathcal{O}(n_{\text{steps}} + \log(n_{\text{steps}})
 dominated by the coarse sampling phase. With the default
 $n_{\text{steps}} = 256$, the projection is computed in under a millisecond.
 
-\subsection{Coordinate Frame Calculation}
+\subsection{Frenet Frame Visualization}
 
 \Cref{fig:frenet_frame} illustrates the Frenet frame $(\mathbf{T}, \mathbf{N})$
 at three points along a clothoid arc, together with the lateral offset from
@@ -282,11 +282,29 @@ a query point.
       \node[font=\footnotesize, right, color=clothoidblue]
         at (axis cs:0.95, 1.27) {$s=2.5$};
 
+      % Lateral offset decomposition at s=1.5
+      % Query point p = (1.45, 0.65), projection on curve = (1.321, 0.514)
+      % Offset vector = p - gamma(s*) = (0.129, 0.136), d = offset . N
+      \addplot[only marks, mark=*, mark size=2.5pt, color=clothoidorange]
+        coordinates {(1.45, 0.65)};
+      \node[font=\footnotesize, above right, color=clothoidorange]
+        at (axis cs:1.45, 0.65) {$\mathbf{p}$};
+      \draw[dashed, color=clothoidorange, line width=0.8pt]
+        (axis cs:1.321, 0.514) -- (axis cs:1.45, 0.65);
+      \draw[-{Stealth[length=5pt]}, color=clothoidorange, line width=1.0pt]
+        (axis cs:1.321, 0.514) -- (axis cs:1.386, 0.583);
+      \node[font=\footnotesize, right, color=clothoidorange]
+        at (axis cs:1.39, 0.59) {$d\,\mathbf{N}$};
+
     \end{axis}
   \end{tikzpicture}
   \caption{Frenet frames $(\mathbf{T},\mathbf{N})$ at three points along a
     clothoid arc with $a = 1$.  Red arrows show the unit tangent $\mathbf{T}$;
     green arrows show the unit normal $\mathbf{N}$ (pointing towards the
-    center of curvature, i.e.\ to the left of the forward direction).}
+    center of curvature, i.e.\ to the left of the forward direction).  The
+    orange annotation illustrates the lateral offset decomposition: a query
+    point $\mathbf{p}$ is projected onto the curve at $\gamma(s^*)$, and the
+    lateral offset $d\,\mathbf{N}$ is the component of $\mathbf{p} - \gamma(s^*)$
+    along the normal direction.}
   \label{fig:frenet_frame}
 \end{figure}

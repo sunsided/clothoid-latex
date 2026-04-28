@@ -28,6 +28,7 @@ build/
 
 # Docker
 .docker/
+.docker*
 
 # Taskfile
-.task/
+.task

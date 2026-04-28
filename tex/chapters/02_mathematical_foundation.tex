@@ -24,6 +24,28 @@ the unit-tangent decomposition $\gamma'(s) = (\cos\theta(s),\,\sin\theta(s))$
 and integrating yields exactly the definition in \cref{eq:clothoid_def}
 (setting $\theta_0 = 0$).
 
+\subsubsection{Derivation of $\kappa = \dd\theta/\dd s$}
+
+For an arc-length parameterized curve $\gamma(s)$, the unit tangent vector is
+$\mathbf{T}(s) = \gamma'(s)$. Writing the tangent in terms of the heading
+angle $\theta(s)$,
+\begin{equation}
+  \mathbf{T}(s) = \begin{pmatrix}\cos\theta(s) \\ \sin\theta(s)\end{pmatrix}.
+\end{equation}
+Differentiating with respect to $s$ gives
+\begin{equation}
+  \mathbf{T}'(s) = \begin{pmatrix}-\sin\theta(s) \\ \cos\theta(s)\end{pmatrix}
+    \cdot \frac{\dd\theta}{\dd s}
+    = \mathbf{N}(s) \cdot \frac{\dd\theta}{\dd s},
+\end{equation}
+where $\mathbf{N}(s)$ is the unit normal. Since the curvature is defined as
+$\kappa(s) = \|\mathbf{T}'(s)\|$ and $\|\mathbf{N}(s)\| = 1$, we obtain
+\begin{equation}
+  \kappa(s) = \frac{\dd\theta}{\dd s}.
+\end{equation}
+This fundamental result shows that curvature equals the rate of change of the
+heading angle with respect to arc length.
+
 \subsection{The Fresnel Integrals}
 \label{sec:fresnel_integrals}
 
@@ -63,14 +85,24 @@ machine-precision using a converging series.  The mapping is
   (x(s), y(s)) = a\sqrt{\pi}
     \cdot \bigl(\text{fresnl}(s \cdot (1/\sqrt{\pi}) / a)\bigr),
 \end{equation}
-where \texttt{fresnl} returns the pair $(S, C)$.
+where \texttt{fresnl} returns the pair $(S, C)$, which is the \emph{reverse} of
+the mathematical convention $(C, S)$. When calling the function, the components
+must be swapped:
+\begin{equation}
+  (x(s), y(s)) = a\sqrt{\pi} \cdot \bigl(
+    (\texttt{fresnl}(z))_1,\;
+    (\texttt{fresnl}(z))_0
+  \bigr),
+  \quad z = \frac{s}{\sqrt{\pi}\,a}.
+\end{equation}
 
-\subsubsection{Built-in Approximation (Wilde~2009 / Abramowitz \& Stegun)}
+\subsubsection{Built-in Approximation}
 \label{sec:approx}
 
 When the \texttt{fresnel} feature is disabled the library uses rational-function
-auxiliary approximations to $C$ and $S$
-\cite{abramowitz1964handbook, wilde2009clothoid}.  Two auxiliary functions
+auxiliary approximations to $C$ and $S$ based on the formulation in
+Abramowitz \& Stegun~\cite{abramowitz1964handbook} as implemented in
+Wilde~2009~\cite{wilde2009clothoid}.  Two auxiliary functions
 \begin{align}
   f(x) &= \frac{1 + 0.926\,x}{2 + 1.792\,x + 3.104\,x^2},
   \label{eq:aux_f} \\
@@ -90,6 +122,26 @@ This approximation is valid for $x \geq 0$; the odd-symmetry extension covers
 negative arguments. The maximum absolute error is approximately
 $2 \times 10^{-3}$ for $f$ and $5 \times 10^{-4}$ for $g$, yielding errors
 in $C$ and $S$ of the same order.
+
+\subsubsection{Numerical Error Comparison}
+
+The built-in approximation yields position errors of approximately $10^{-3}$
+to $10^{-4}$ for typical arc lengths. The \texttt{fresnel} crate provides
+machine-precision results (roughly $10^{-15}$ for \texttt{f64}). For path
+fitting applications, the built-in approximation is often sufficient; for
+visualization or high-precision applications, enable the \texttt{fresnel}
+feature.
+
+\begin{center}
+  \begin{tabular}{lcc}
+    \toprule
+    Method & Position error & Use case \\
+    \midrule
+    Built-in approx. & $10^{-3}$--$10^{-4}$ & Path fitting, real-time \\
+    \texttt{fresnel} crate & $\sim 10^{-15}$ & Visualization, precision \\
+    \bottomrule
+  \end{tabular}
+\end{center}
 
 \subsection{General Clothoid Arc with Linearly Varying Curvature}
 \label{sec:arc}
@@ -121,6 +173,25 @@ The position is then recovered by numerically integrating the ODE system
   \dot{\theta}(s) = \kappa(s).
   \label{eq:arc_ode}
 \end{equation}
+
+\subsubsection{Relation Between Standard and General Forms}
+
+The standard clothoid form (\cref{eq:curvature_linear}) uses a single parameter
+$a$ with $\kappa(s) = s/a^2$, defined for $s \in \mathbb{R}$. The general arc
+form (\cref{eq:arc_kappa}) uses five parameters
+$(\kappa_s, \kappa_e, L, x_0, y_0, \theta_0)$ and is defined on $[0, L]$.
+
+These are related by a rigid transformation and reparameterization. For a
+standard clothoid restricted to the interval $[s_1, s_2]$, the corresponding
+general arc parameters are:
+\begin{align}
+  \kappa_s &= s_1 / a^2, & \kappa_e &= s_2 / a^2, & L &= s_2 - s_1.
+\end{align}
+The position $(x_0, y_0)$ and heading $\theta_0$ are determined by evaluating
+the standard form at $s_1$. Conversely, given a general arc with
+$\kappa_s \neq \kappa_e$, the equivalent standard-form parameter is
+$a = \sqrt{L / (\kappa_e - \kappa_s)}$, with an appropriate shift of the
+origin.
 
 \subsection{Fourth-Order Runge--Kutta Integration}
 \label{sec:rk4}
@@ -157,8 +228,9 @@ $(L/256)^4$ per unit length.
 \subsection{Curvature and the G\texorpdfstring{$^2$}{2} Continuity Condition}
 \label{sec:g2}
 
-Geometric continuity of order $k$ (denoted G$^k$) requires that the first $k$
-derivatives of the signed curvature agree at a junction point. Specifically:
+Geometric continuity of order $k$ (denoted G$^k$) requires that the curve and
+its first $k$ geometric derivatives (tangent, curvature, etc.) agree at a
+junction point. Specifically:
 \begin{itemize}
   \item G$^0$: position continuity (shared endpoint).
   \item G$^1$: tangent direction continuity (no kink).
@@ -169,3 +241,57 @@ G$^1$ exactly (by construction: each segment starts where the previous one
 ended, with the same heading). G$^2$ is enforced as a soft penalty in the
 objective function: the curvature mismatch at a segment boundary
 $|\kappa_e^{(i)} - \kappa_s^{(i+1)}|$ is squared and added to the total cost.
+
+\subsection{Relationship Between Arc Length and Turn Angle}
+\label{sec:arc_length_angle}
+
+The total turn angle $\Delta\theta$ accumulated by a clothoid arc depends on
+the arc length $L$ and the scaling parameter $a$. From \cref{eq:direction_angle},
+with $\theta_0 = 0$ and $\kappa_s = 0$:
+\begin{equation}
+  \Delta\theta = \theta(L) = \frac{L^2}{2a^2}.
+  \label{eq:turn_angle}
+\end{equation}
+For a given desired turn angle, the required arc length scales as
+$L = a\sqrt{2\Delta\theta}$.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width  = 10cm,
+      height = 6cm,
+      xlabel = {Arc length $L$},
+      ylabel = {Turn angle $\Delta\theta$ (rad)},
+      grid   = both,
+      grid style = {line width=0.3pt, draw=gray!30},
+      tick label style = {font=\small},
+      xmin = 0, xmax = 5,
+      ymin = 0, ymax = 8,
+      legend pos = north west,
+    ]
+      \addplot[color=clothoidblue, line width=1.5pt, domain=0:5, samples=100]
+        {x^2 / (2 * 1^2)};
+      \addlegendentry{$a = 1$}
+
+      \addplot[color=clothoidorange, line width=1.5pt, domain=0:5, samples=100,
+               dashed]
+        {x^2 / (2 * 2^2)};
+      \addlegendentry{$a = 2$}
+
+      \addplot[color=clothoidred, line width=1.5pt, domain=0:5, samples=100,
+               dotted]
+        {x^2 / (2 * 0.5^2)};
+      \addlegendentry{$a = 0.5$}
+
+      % Reference line at pi
+      \draw[dashed, gray, line width=0.8pt]
+        (axis cs:0, 3.14159) -- (axis cs:5, 3.14159);
+      \node[font=\small, right, gray] at (axis cs:5, 3.14159) {$\pi$};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Total turn angle $\Delta\theta = L^2/(2a^2)$ as a function of arc
+    length $L$ for three values of the scaling parameter $a$.  A smaller $a$
+    yields a tighter spiral that accumulates angle faster.}
+  \label{fig:turn_angle}
+\end{figure}

@@ -107,10 +107,27 @@ Each adjacent pair of arcs with opposite curvature signs incurs a penalty:
 
 \paragraph{Symmetry.}
 When the task is mirror-symmetric (start and end poses are reflections of each
-other), the symmetry penalty penalizes deviation from the symmetric solution.
+other across a line), the symmetry penalty penalizes deviation from the
+symmetric solution. For a path with $n$ segments, the symmetry error is
+\begin{equation}
+  E_{\text{sym}} = \sum_{i=1}^{n}
+    \bigl\| \mathbf{p}_i - \text{mirror}(\mathbf{p}_{n-i+1}) \bigr\|^2,
+\end{equation}
+where $\mathbf{p}_i = (\kappa_s^{(i)}, \kappa_e^{(i)}, L^{(i)})$ encodes the
+$i$-th arc and $\text{mirror}(\cdot)$ negates the curvature values. This
+encourages the optimizer to find solutions that respect the geometric symmetry
+of the problem.
 
 The default weights (from \texttt{PlanObjective::recommended()}) are
 summarised in \cref{tab:weights}.
+
+\subsubsection{Why Derivative-Free Optimization?}
+
+The composite objective $J(\mathbf{p})$ involves numerical integration (RK4)
+and non-smooth operations (max, angle wrapping), making analytical gradients
+unavailable or expensive to compute via finite differences. Derivative-free
+methods are a natural fit: they require only function evaluations and are
+robust to noise in the objective landscape.
 
 \begin{table}[htb]
   \centering
@@ -130,6 +147,7 @@ summarised in \cref{tab:weights}.
     $w_{L}$             & \texttt{w\_total\_length}    & 0.001 \\
     $w_{\kappa_0}$      & \texttt{w\_kappa\_start\_zero} & 0.0 \\
     $w_{\kappa_n}$      & \texttt{w\_kappa\_end\_zero}   & 0.0 \\
+    $w_{\text{sym}}$    & \texttt{w\_symmetry}           & 0.0 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -286,6 +304,17 @@ path $\mathbf{p}_c$) and a rank-$\mu$ update:
   \label{eq:cmaes_cov}
 \end{align}
 where $c_c$, $c_1$, $c_\mu$, and $h_\sigma$ are standard CMA-ES constants.
+
+\subsubsection{Intuition Behind Evolution Paths}
+
+The evolution path $\mathbf{p}_\sigma$ tracks the direction of recent steps in
+normalized space. If successive steps align (straight-line movement), the path
+grows large, signaling the algorithm to increase the step size $\sigma$. If
+steps oscillate in different directions, the path stays small, reducing
+$\sigma$. The covariance path $\mathbf{p}_c$ similarly tracks correlated
+directions, allowing $\mathbf{C}$ to adapt to elongated valleys in the
+objective landscape. Over time, the covariance matrix encodes the shape of the
+search space, making CMA-ES particularly effective for ill-conditioned problems.
 
 \subsubsection{Pseudocode}
 
