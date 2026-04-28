@@ -204,7 +204,7 @@ a query point.
       grid style = {line width=0.3pt, draw=gray!30},
       tick label style = {font=\small},
       xmin = -0.15, xmax = 1.50,
-      ymin = -0.15, ymax = 1.20,
+      ymin = -0.15, ymax = 1.40,
       title  = {Frenet frames along a clothoid arc ($a=1$, $s \in [0,3]$)},
     ]
       % The arc (first 30 points from clothoid_arc.dat: s=0..3)
@@ -256,33 +256,31 @@ a query point.
       \node[font=\footnotesize, left, color=clothoidgreen]
         at (axis cs:-0.02, 0.15) {$\mathbf{N}$};
 
-      % Frenet frame at s=1.5 (approx x=1.027, y=0.194)
+      % Frenet frame at s=1.5: pos=(1.321, 0.514)
       % theta(1.5) = 1.5^2/2 = 1.125 rad
-      % T = (cos 1.125, sin 1.125) = (0.413, 0.911)
-      % N = (-0.911, 0.413)
+      % T = (cos 1.125, sin 1.125) = (0.431, 0.902)
+      % N = (-sin 1.125, cos 1.125) = (-0.902, 0.431)
       \draw[-{Stealth[length=6pt]}, color=clothoidred, line width=1.2pt]
-        (axis cs:1.027, 0.194) -- (axis cs:1.089, 0.331);
+        (axis cs:1.321, 0.514) -- (axis cs:1.386, 0.649);
       \draw[-{Stealth[length=6pt]}, color=clothoidgreen, line width=1.2pt]
-        (axis cs:1.027, 0.194) -- (axis cs:0.890, 0.256);
+        (axis cs:1.321, 0.514) -- (axis cs:1.186, 0.578);
 
-      % Frenet frame at s=2.5 (approx x=1.043, y=0.852)
+      % Frenet frame at s=2.5: pos=(0.944, 1.265)
       % theta(2.5) = 2.5^2/2 = 3.125 rad
-      % T = (cos 3.125, sin 3.125) ≈ (-0.999, 0.046)
-      % N = (-0.046, -0.999) → but that points down; let's use N perpendicular CCW
-      % N = (-sin 3.125, cos 3.125) ≈ (-0.046, -0.999)
-      % Actually N = (-sin θ, cos θ)
+      % T = (cos 3.125, sin 3.125) = (-1.000, 0.017)
+      % N = (-sin 3.125, cos 3.125) = (-0.017, -1.000)
       \draw[-{Stealth[length=6pt]}, color=clothoidred, line width=1.2pt]
-        (axis cs:1.043, 0.852) -- (axis cs:0.893, 0.859);
+        (axis cs:0.944, 1.265) -- (axis cs:0.794, 1.268);
       \draw[-{Stealth[length=6pt]}, color=clothoidgreen, line width=1.2pt]
-        (axis cs:1.043, 0.852) -- (axis cs:1.036, 0.702);
+        (axis cs:0.944, 1.265) -- (axis cs:0.942, 1.115);
 
       % Labels for s values
       \node[font=\footnotesize, below right, color=clothoidblue]
         at (axis cs:0.05, 0) {$s=0$};
       \node[font=\footnotesize, right, color=clothoidblue]
-        at (axis cs:1.05, 0.18) {$s=1.5$};
-      \node[font=\footnotesize, above right, color=clothoidblue]
-        at (axis cs:1.06, 0.86) {$s=2.5$};
+        at (axis cs:1.33, 0.49) {$s=1.5$};
+      \node[font=\footnotesize, right, color=clothoidblue]
+        at (axis cs:0.95, 1.27) {$s=2.5$};
 
     \end{axis}
   \end{tikzpicture}
