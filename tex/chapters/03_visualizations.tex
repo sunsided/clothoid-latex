@@ -1,0 +1,476 @@
+% ──────────────────────────────────────────────────────────────────────────────
+% Chapter 3: Visualizations
+% ──────────────────────────────────────────────────────────────────────────────
+\section{Clothoid Visualizations}
+\label{sec:visualizations}
+
+The three figures in this chapter illustrate different aspects of clothoid
+geometry.  All coordinate data are pre-computed from the exact Fresnel
+integrals (numerical integration with Simpson's rule, $n = 1000$ sub-intervals
+per unit of arc length) and embedded as inline tables.
+
+% ── Data tables ───────────────────────────────────────────────────────────────
+
+% Full Cornu spiral: t from -4.5 to 4.5, step 0.1, a = 1
+\begin{filecontents*}{cornu.dat}
+x y
+-0.752112 -1.061862
+-0.840231 -1.107390
+-0.939385 -1.111048
+-1.031070 -1.073026
+-1.099307 -1.000898
+-1.133148 -0.907516
+-1.127952 -0.808294
+-1.085410 -0.718470
+-1.012561 -0.650812
+-0.920148 -0.614064
+-0.820684 -0.612226
+-0.726593 -0.644615
+-0.648668 -0.706545
+-0.595000 -0.790408
+-0.570431 -0.886921
+-0.576477 -0.986354
+-0.611646 -1.079583
+-0.672020 -1.158881
+-0.751975 -1.218420
+-0.844936 -1.254483
+-0.944064 -1.265438
+-1.042842 -1.251525
+-1.135499 -1.214524
+-1.217297 -1.157363
+-1.284661 -1.083715
+-1.335201 -0.997627
+-1.367637 -0.903199
+-1.381657 -0.804330
+-1.377749 -0.704532
+-1.357011 -0.606821
+-1.320966 -0.513649
+-1.271396 -0.426900
+-1.210199 -0.347907
+-1.139271 -0.277506
+-1.060416 -0.216097
+-0.975290 -0.163710
+-0.885351 -0.120081
+-0.791847 -0.084709
+-0.695810 -0.056921
+-0.598059 -0.035916
+-0.499219 -0.020810
+-0.399744 -0.010662
+-0.299939 -0.004499
+-0.199992 -0.001333
+-0.100000 -0.000167
+0.000000 0.000000
+0.100000 0.000167
+0.199992 0.001333
+0.299939 0.004499
+0.399744 0.010662
+0.499219 0.020810
+0.598059 0.035916
+0.695810 0.056921
+0.791847 0.084709
+0.885351 0.120081
+0.975290 0.163710
+1.060416 0.216097
+1.139271 0.277506
+1.210199 0.347907
+1.271396 0.426900
+1.320966 0.513649
+1.357011 0.606821
+1.377749 0.704532
+1.381657 0.804330
+1.367637 0.903199
+1.335201 0.997627
+1.284661 1.083715
+1.217297 1.157363
+1.135499 1.214524
+1.042842 1.251525
+0.944064 1.265438
+0.844936 1.254483
+0.751975 1.218420
+0.672020 1.158881
+0.611646 1.079583
+0.576477 0.986354
+0.570431 0.886921
+0.595000 0.790408
+0.648668 0.706545
+0.726593 0.644615
+0.820684 0.612226
+0.920148 0.614064
+1.012561 0.650812
+1.085410 0.718470
+1.127952 0.808294
+1.133148 0.907516
+1.099307 1.000898
+1.031070 1.073026
+0.939385 1.111048
+0.840231 1.107390
+0.752112 1.061862
+\end{filecontents*}
+
+% Single clothoid arc: t from 0 to 4.0, step 0.1, a = 1
+\begin{filecontents*}{clothoid_arc.dat}
+x y
+0.000000 0.000000
+0.100000 0.000167
+0.199992 0.001333
+0.299939 0.004499
+0.399744 0.010662
+0.499219 0.020810
+0.598059 0.035916
+0.695810 0.056921
+0.791847 0.084709
+0.885351 0.120081
+0.975290 0.163710
+1.060416 0.216097
+1.139271 0.277506
+1.210199 0.347907
+1.271396 0.426900
+1.320966 0.513649
+1.357011 0.606821
+1.377749 0.704532
+1.381657 0.804330
+1.367637 0.903199
+1.335201 0.997627
+1.284661 1.083715
+1.217297 1.157363
+1.135499 1.214524
+1.042842 1.251525
+0.944064 1.265438
+0.844936 1.254483
+0.751975 1.218420
+0.672020 1.158881
+0.611646 1.079583
+0.576477 0.986354
+0.570431 0.886921
+0.595000 0.790408
+0.648668 0.706545
+0.726593 0.644615
+0.820684 0.612226
+0.920148 0.614064
+1.012561 0.650812
+1.085410 0.718470
+1.127952 0.808294
+1.133148 0.907516
+\end{filecontents*}
+
+% Two clothoid arcs with different parameters for comparison
+\begin{filecontents*}{clothoid_a2.dat}
+x y
+0.000000 0.000000
+0.200000 0.000333
+0.399984 0.002667
+0.599879 0.008998
+0.799488 0.021323
+0.998439 0.041619
+1.196118 0.071832
+1.391620 0.113843
+1.583694 0.169421
+1.770700 0.240166
+1.950576 0.327426
+2.120829 0.432200
+2.278536 0.555018
+2.420392 0.695819
+2.542785 0.853804
+2.641924 1.027303
+2.714013 1.213645
+2.755488 1.409066
+2.763302 1.608659
+2.735262 1.806396
+2.670391 1.995249
+2.569311 2.167422
+2.434585 2.314715
+2.270992 2.429035
+2.085679 2.503036
+1.888128 2.530861
+1.689875 2.508950
+1.503959 2.436825
+1.344052 2.317749
+1.223308 2.159157
+1.152972 1.972705
+1.140882 1.773844
+1.190019 1.580824
+1.297351 1.413104
+1.453196 1.289248
+1.641372 1.224474
+1.840292 1.228150
+2.025110 1.301643
+2.170800 1.436954
+2.255881 1.616594
+2.266272 1.815028
+\end{filecontents*}
+
+% ── Figure 1: Full Cornu spiral ───────────────────────────────────────────────
+
+\subsection{The Cornu Spiral (Full Euler Spiral)}
+\label{sec:fig_cornu}
+
+\Cref{fig:cornu} shows the complete Cornu spiral extending from arc length
+$s = -4.5$ to $s = 4.5$ with parameter $a = 1$.  The curve starts at the
+lower-left focus of the spiral and passes through the origin at $s = 0$, then
+spirals towards the upper-right focus.  Each focus lies at
+$(C(\infty), S(\infty)) = (\tfrac{1}{2}, \tfrac{1}{2})$ (or its
+negation), the limiting value of the Fresnel integrals.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width  = 10cm,
+      height = 10cm,
+      axis equal image,
+      xlabel = {$x$},
+      ylabel = {$y$},
+      grid   = both,
+      grid style = {line width=0.3pt, draw=gray!30},
+      minor tick num = 1,
+      tick label style = {font=\small},
+      xmin = -1.6, xmax = 1.6,
+      ymin = -1.6, ymax = 1.6,
+      title  = {Cornu Spiral ($a = 1$, $s \in [-4.5,\, 4.5]$)},
+    ]
+      % Main spiral
+      \addplot[
+        color  = clothoidblue,
+        line width = 1.5pt,
+        mark   = none,
+      ] table {cornu.dat};
+
+      % Origin marker
+      \addplot[
+        only marks, mark = *, mark size = 2.5pt,
+        color = clothoidred,
+      ] coordinates {(0, 0)};
+
+      % Asymptotic focus points
+      \addplot[
+        only marks, mark = square*, mark size = 2.5pt,
+        color = clothoidgreen,
+      ] coordinates {(0.5, 0.5) (-0.5, -0.5)};
+
+      % Annotation: origin
+      \node[font=\small, above right, color=clothoidred]
+        at (axis cs:0.02, 0.02) {$s=0$};
+
+      % Annotation: focus
+      \node[font=\small, below right, color=clothoidgreen]
+        at (axis cs:0.52, 0.5) {$(\tfrac{1}{2},\tfrac{1}{2})$};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{The Cornu spiral (Euler spiral) for $a = 1$.  The red dot marks the
+    origin $s = 0$; the green squares mark the asymptotic focus points at
+    $(\pm\tfrac{1}{2}, \pm\tfrac{1}{2})$.}
+  \label{fig:cornu}
+\end{figure}
+
+\FloatBarrier
+
+% ── Figure 2: Clothoid arc with curvature annotation ─────────────────────────
+
+\subsection{Single Clothoid Arc with Curvature Profile}
+\label{sec:fig_arc}
+
+\Cref{fig:arc_combined} shows a single clothoid arc from $s = 0$ to $s = 4.0$
+together with its curvature profile $\kappa(s) = s/a^2$ (with $a = 1$).  The
+arc starts tangent to the $x$-axis with zero curvature and spirals upward as
+the curvature increases linearly.
+
+\begin{figure}[htb]
+  \centering
+  \begin{subfigure}[b]{0.55\textwidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[
+        width  = 8.5cm,
+        height = 8.5cm,
+        axis equal image,
+        xlabel = {$x$},
+        ylabel = {$y$},
+        grid   = both,
+        grid style = {line width=0.3pt, draw=gray!30},
+        tick label style = {font=\small},
+        xmin = -0.1, xmax = 1.5,
+        ymin = -0.1, ymax = 1.4,
+        title  = {Clothoid arc ($a = 1$, $s \in [0,\,4]$)},
+      ]
+        \addplot[
+          color     = clothoidblue,
+          line width = 1.8pt,
+          mark      = none,
+        ] table {clothoid_arc.dat};
+
+        % Start marker
+        \addplot[only marks, mark=*, mark size=3pt, color=clothoidgreen]
+          coordinates {(0, 0)};
+        \node[font=\small, below right, color=clothoidgreen]
+          at (axis cs:0.02, -0.02) {$s=0,\;\kappa=0$};
+
+        % End marker (s=4)
+        \addplot[only marks, mark=square*, mark size=3pt, color=clothoidred]
+          coordinates {(1.133148, 0.907516)};
+        \node[font=\small, left, color=clothoidred]
+          at (axis cs:1.13, 0.91) {$s=4$};
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Arc in the $(x,y)$ plane.}
+  \end{subfigure}%
+  \hfill
+  \begin{subfigure}[b]{0.42\textwidth}
+    \centering
+    \begin{tikzpicture}
+      \begin{axis}[
+        width  = 6.5cm,
+        height = 8.5cm,
+        xlabel = {$s$},
+        ylabel = {$\kappa(s)$},
+        grid   = both,
+        grid style = {line width=0.3pt, draw=gray!30},
+        tick label style = {font=\small},
+        xmin = 0, xmax = 4.1,
+        ymin = 0, ymax = 4.5,
+        title  = {Curvature profile},
+      ]
+        % kappa(s) = s / a^2, a=1 => kappa = s
+        \addplot[
+          color     = clothoidorange,
+          line width = 1.8pt,
+          domain    = 0:4,
+          samples   = 80,
+        ] {x};
+        \addlegendentry{$\kappa(s) = s/a^2$}
+      \end{axis}
+    \end{tikzpicture}
+    \caption{Linear curvature $\kappa(s) = s$.}
+  \end{subfigure}
+  \caption{A single clothoid arc from $s=0$ to $s=4$ with $a=1$.  Left: the
+    curve in the plane.  Right: the corresponding curvature profile, which
+    increases linearly from~$0$ to~$4$.}
+  \label{fig:arc_combined}
+\end{figure}
+
+\FloatBarrier
+
+% ── Figure 3: Multi-segment clothoid path ─────────────────────────────────────
+
+\subsection{Multi-Segment Clothoid Path}
+\label{sec:fig_path}
+
+In path planning, multiple clothoid arcs are chained to form a smooth path
+between two poses.  \Cref{fig:path} illustrates two clothoid arcs joined at a
+G$^1$ junction, transitioning from a start pose (facing right) to an end pose
+(facing upper-right), similar to the output of the clothoid path fitter.
+
+Two arcs are shown for two different values of $a$, demonstrating how a larger
+scaling parameter produces a gentler, wider curve.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width  = 13cm,
+      height = 7cm,
+      xlabel = {$x$},
+      ylabel = {$y$},
+      grid   = both,
+      grid style = {line width=0.3pt, draw=gray!30},
+      tick label style = {font=\small},
+      xmin = -0.2, xmax = 2.9,
+      ymin = -0.3, ymax = 2.2,
+      title  = {Comparison: clothoid arcs with $a = 1$ (blue) and $a = 2$ (orange)},
+      legend pos = north west,
+    ]
+      % Arc a=1
+      \addplot[
+        color     = clothoidblue,
+        line width = 1.8pt,
+        mark      = none,
+      ] table {clothoid_arc.dat};
+      \addlegendentry{$a = 1$}
+
+      % Arc a=2
+      \addplot[
+        color     = clothoidorange,
+        line width = 1.8pt,
+        mark      = none,
+        dashed,
+      ] table {clothoid_a2.dat};
+      \addlegendentry{$a = 2$}
+
+      % Start pose arrow for a=1
+      \draw[-{Stealth[length=5pt]}, color=clothoidgreen, line width=1.2pt]
+        (axis cs:0, 0) -- (axis cs:0.18, 0);
+
+      % Start pose arrow for a=2
+      \draw[-{Stealth[length=5pt]}, color=clothoidgreen, line width=1.2pt]
+        (axis cs:0, 0) -- (axis cs:0.18, 0);
+
+      % Start marker
+      \addplot[only marks, mark=*, mark size=3pt, color=clothoidgreen]
+        coordinates {(0, 0)};
+      \node[font=\small, below, color=clothoidgreen]
+        at (axis cs:0, -0.05) {start};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Clothoid arcs with $a = 1$ (blue, solid) and $a = 2$ (orange,
+    dashed), both starting from the origin with zero curvature and heading
+    $\theta_0 = 0$.  A larger $a$ value produces a gentler, more open spiral:
+    the $a = 2$ curve reaches roughly twice the extent of the $a = 1$ curve
+    before bending to the same heading.}
+  \label{fig:path}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Relationship Between Arc Length and Turn Angle}
+\label{sec:arc_length_angle}
+
+\Cref{fig:turn_angle} illustrates how the total turn angle $\Delta\theta$
+accumulated by a clothoid arc depends on the arc length $L$ and the scaling
+parameter $a$.  From \cref{eq:direction_angle}, with $\theta_0 = 0$ and
+$\kappa_s = 0$:
+\begin{equation}
+  \Delta\theta = \theta(L) = \frac{L^2}{2a^2}.
+  \label{eq:turn_angle}
+\end{equation}
+For a given desired turn angle, the required arc length scales as
+$L = a\sqrt{2\Delta\theta}$.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width  = 10cm,
+      height = 6cm,
+      xlabel = {Arc length $L$},
+      ylabel = {Turn angle $\Delta\theta$ (rad)},
+      grid   = both,
+      grid style = {line width=0.3pt, draw=gray!30},
+      tick label style = {font=\small},
+      xmin = 0, xmax = 5,
+      ymin = 0, ymax = 8,
+      legend pos = north west,
+    ]
+      \addplot[color=clothoidblue, line width=1.5pt, domain=0:5, samples=100]
+        {x^2 / (2 * 1^2)};
+      \addlegendentry{$a = 1$}
+
+      \addplot[color=clothoidorange, line width=1.5pt, domain=0:5, samples=100,
+               dashed]
+        {x^2 / (2 * 2^2)};
+      \addlegendentry{$a = 2$}
+
+      \addplot[color=clothoidred, line width=1.5pt, domain=0:5, samples=100,
+               dotted]
+        {x^2 / (2 * 0.5^2)};
+      \addlegendentry{$a = 0.5$}
+
+      % Reference line at pi
+      \draw[dashed, gray, line width=0.8pt]
+        (axis cs:0, 3.14159) -- (axis cs:5, 3.14159);
+      \node[font=\small, right, gray] at (axis cs:5, 3.14159) {$\pi$};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Total turn angle $\Delta\theta = L^2/(2a^2)$ as a function of arc
+    length $L$ for three values of the scaling parameter $a$.  A smaller $a$
+    yields a tighter spiral that accumulates angle faster.}
+  \label{fig:turn_angle}
+\end{figure}

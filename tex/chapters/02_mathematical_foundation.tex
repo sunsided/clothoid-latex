@@ -1,0 +1,171 @@
+% ──────────────────────────────────────────────────────────────────────────────
+% Chapter 2: Mathematical Foundation
+% ──────────────────────────────────────────────────────────────────────────────
+\section{Mathematical Foundation}
+\label{sec:math}
+
+\subsection{Parametric Equations}
+\label{sec:parametric}
+
+From \cref{eq:clothoid_def} the clothoid is an arc-length-parameterized curve.
+Because the tangent vector $\gamma'(s)$ is always a unit vector by
+construction, the direction angle $\theta(s)$ of the tangent satisfies
+\begin{equation}
+  \frac{\dd\theta}{\dd s} = \kappa(s) = \frac{s}{a^2},
+  \label{eq:dtheta_ds}
+\end{equation}
+which integrates to
+\begin{equation}
+  \theta(s) = \frac{s^2}{2a^2} + \theta_0,
+  \label{eq:direction_angle}
+\end{equation}
+with $\theta_0$ being the initial heading at $s = 0$.  Substituting back into
+the unit-tangent decomposition $\gamma'(s) = (\cos\theta(s),\,\sin\theta(s))$
+and integrating yields exactly the definition in \cref{eq:clothoid_def}
+(setting $\theta_0 = 0$).
+
+\subsection{The Fresnel Integrals}
+\label{sec:fresnel_integrals}
+
+The integrals in \cref{eq:clothoid_def} are classical \emph{Fresnel integrals}.
+In the normalisation convention used throughout this codebase the two integrals
+are defined as
+\begin{align}
+  C(x) &= \int_0^x \cos\!\left(\frac{\pi t^2}{2}\right) \dd t,
+  \label{eq:fresnel_C}\\
+  S(x) &= \int_0^x \sin\!\left(\frac{\pi t^2}{2}\right) \dd t.
+  \label{eq:fresnel_S}
+\end{align}
+Both $C$ and $S$ are odd functions, $C(-x) = -C(x)$ and $S(-x) = -S(x)$, and
+they have the asymptotic values $C(\infty) = S(\infty) = \tfrac{1}{2}$.
+
+\subsubsection{Relating the Clothoid to Fresnel Integrals}
+
+Changing the integration variable from $t$ to $u = t / (\sqrt{\pi}\,a)$ in
+\cref{eq:clothoid_def} gives
+\begin{equation}
+  x(s) = a\sqrt{\pi}\,C\!\left(\frac{s}{\sqrt{\pi}\,a}\right), \qquad
+  y(s) = a\sqrt{\pi}\,S\!\left(\frac{s}{\sqrt{\pi}\,a}\right).
+  \label{eq:clothoid_fresnel}
+\end{equation}
+The scale factor $\sqrt{\pi}$ appears because the Fresnel integrals are
+conventionally normalized with a $\pi t^2/2$ argument rather than $t^2/2$.
+Numerically, $\sqrt{\pi} \approx 1.77245$ and $1/\sqrt{\pi} \approx 0.56419$,
+which are the constants \texttt{PI\_SQRT} and \texttt{INV\_PI\_SQRT} defined in
+the library.
+
+\subsubsection{High-Precision Computation via the \texttt{fresnel} Crate}
+
+When the optional \texttt{fresnel} feature flag is enabled, the library
+delegates to the \texttt{fresnel} crate, which evaluates $C$ and $S$ to
+machine-precision using a converging series.  The mapping is
+\begin{equation}
+  (x(s), y(s)) = a\sqrt{\pi}
+    \cdot \bigl(\text{fresnl}(s \cdot (1/\sqrt{\pi}) / a)\bigr),
+\end{equation}
+where \texttt{fresnl} returns the pair $(S, C)$.
+
+\subsubsection{Built-in Approximation (Wilde~2009 / Abramowitz \& Stegun)}
+\label{sec:approx}
+
+When the \texttt{fresnel} feature is disabled the library uses rational-function
+auxiliary approximations to $C$ and $S$
+\cite{abramowitz1964handbook, wilde2009clothoid}.  Two auxiliary functions
+\begin{align}
+  f(x) &= \frac{1 + 0.926\,x}{2 + 1.792\,x + 3.104\,x^2},
+  \label{eq:aux_f} \\
+  g(x) &= \frac{1}{2 + 4.142\,x + 3.492\,x^2 + 6.670\,x^3}
+  \label{eq:aux_g}
+\end{align}
+are precomputed for a given $x$, and then
+\begin{align}
+  C(x) &= \tfrac{1}{2} + f(x)\sin\!\left(\tfrac{\pi x^2}{2}\right)
+                       - g(x)\cos\!\left(\tfrac{\pi x^2}{2}\right),
+  \label{eq:approx_C}\\
+  S(x) &= \tfrac{1}{2} - f(x)\cos\!\left(\tfrac{\pi x^2}{2}\right)
+                       - g(x)\sin\!\left(\tfrac{\pi x^2}{2}\right).
+  \label{eq:approx_S}
+\end{align}
+This approximation is valid for $x \geq 0$; the odd-symmetry extension covers
+negative arguments. The maximum absolute error is approximately
+$2 \times 10^{-3}$ for $f$ and $5 \times 10^{-4}$ for $g$, yielding errors
+in $C$ and $S$ of the same order.
+
+\subsection{General Clothoid Arc with Linearly Varying Curvature}
+\label{sec:arc}
+
+The library works with \emph{clothoid arcs} rather than full Euler spirals.  A
+\emph{clothoid arc} is characterised by:
+\begin{itemize}
+  \item a start pose $(x_0, y_0, \theta_0)$;
+  \item a start curvature $\kappa_s$ and end curvature $\kappa_e$;
+  \item a total arc length $L > 0$.
+\end{itemize}
+The curvature varies linearly over $[0, L]$:
+\begin{equation}
+  \kappa(s) = \kappa_s + (\kappa_e - \kappa_s)\,\frac{s}{L},
+  \qquad s \in [0, L].
+  \label{eq:arc_kappa}
+\end{equation}
+The heading angle at arc-length $s$ is found by integrating \cref{eq:arc_kappa}:
+\begin{equation}
+  \theta(s) = \theta_0
+            + \kappa_s\,s
+            + \frac{1}{2}(\kappa_e - \kappa_s)\,\frac{s^2}{L}.
+  \label{eq:arc_theta}
+\end{equation}
+The position is then recovered by numerically integrating the ODE system
+\begin{equation}
+  \dot{x}(s) = \cos\theta(s), \qquad
+  \dot{y}(s) = \sin\theta(s), \qquad
+  \dot{\theta}(s) = \kappa(s).
+  \label{eq:arc_ode}
+\end{equation}
+
+\subsection{Fourth-Order Runge--Kutta Integration}
+\label{sec:rk4}
+
+The ODE system \cref{eq:arc_ode} is integrated numerically using the classical
+fourth-order Runge--Kutta (RK4) scheme. Given the current state
+$(x, y, \theta)$ at arc-length $s$ and a step $h$, one RK4 step computes
+\begin{align}
+  \mathbf{k}_1 &= \bigl(\cos\theta,\; \sin\theta,\; \kappa(s)\bigr), \notag \\
+  \mathbf{k}_2 &= \bigl(\cos(\theta + \tfrac{h}{2}k_{1,3}),\;
+                         \sin(\theta + \tfrac{h}{2}k_{1,3}),\;
+                         \kappa(s + \tfrac{h}{2})\bigr), \notag \\
+  \mathbf{k}_3 &= \bigl(\cos(\theta + \tfrac{h}{2}k_{2,3}),\;
+                         \sin(\theta + \tfrac{h}{2}k_{2,3}),\;
+                         \kappa(s + \tfrac{h}{2})\bigr), \notag \\
+  \mathbf{k}_4 &= \bigl(\cos(\theta + h\,k_{3,3}),\;
+                         \sin(\theta + h\,k_{3,3}),\;
+                         \kappa(s + h)\bigr), \notag \\[0.5em]
+  (x', y', \theta') &= (x, y, \theta)
+    + \frac{h}{6}\bigl(\mathbf{k}_1 + 2\mathbf{k}_2 + 2\mathbf{k}_3
+    + \mathbf{k}_4\bigr).
+  \label{eq:rk4}
+\end{align}
+The global truncation error is $\mathcal{O}(h^4)$, so using $N = 256$ steps
+over an arc of length $L$ gives a step $h = L/256$ and an error of order
+$(L/256)^4$ per unit length.
+
+\begin{remark}
+  Special cases: when $\kappa_s = \kappa_e = 0$ the arc degenerates to a
+  straight line; when $\kappa_s = \kappa_e \neq 0$ the arc is a circular arc.
+  Both are handled correctly by \cref{eq:arc_kappa,eq:arc_theta,eq:rk4}.
+\end{remark}
+
+\subsection{Curvature and the G\texorpdfstring{$^2$}{2} Continuity Condition}
+\label{sec:g2}
+
+Geometric continuity of order $k$ (denoted G$^k$) requires that the first $k$
+derivatives of the signed curvature agree at a junction point. Specifically:
+\begin{itemize}
+  \item G$^0$: position continuity (shared endpoint).
+  \item G$^1$: tangent direction continuity (no kink).
+  \item G$^2$: curvature continuity (no curvature jump).
+\end{itemize}
+A multi-segment clothoid path constructed by the fitter satisfies G$^0$ and
+G$^1$ exactly (by construction: each segment starts where the previous one
+ended, with the same heading). G$^2$ is enforced as a soft penalty in the
+objective function: the curvature mismatch at a segment boundary
+$|\kappa_e^{(i)} - \kappa_s^{(i+1)}|$ is squared and added to the total cost.

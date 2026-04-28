@@ -1,0 +1,409 @@
+% ──────────────────────────────────────────────────────────────────────────────
+% Chapter 5: Solvers
+% ──────────────────────────────────────────────────────────────────────────────
+\section{Clothoid Path Fitting and Solvers}
+\label{sec:solvers}
+
+The library's primary high-level task is \textbf{clothoid path fitting}: given
+a start pose $\mathbf{q}_s = (x_s, y_s, \theta_s)$ and an end pose
+$\mathbf{q}_e = (x_e, y_e, \theta_e)$, find a sequence of $n$ clothoid arcs
+that connects the two poses with small position and heading errors while
+satisfying curvature constraints.
+
+\subsection{Problem Formulation}
+\label{sec:problem_formulation}
+
+\subsubsection{Parameter Vector}
+
+A path with $n$ clothoid arcs (possibly preceded by a straight leader segment)
+is encoded by the parameter vector $\mathbf{p} \in \mathbb{R}^{4n+1}$:
+\begin{equation}
+  \mathbf{p} =
+  \underbrace{\bigl[
+    \ell_0,\;
+    \kappa_s^{(1)},\; \kappa_e^{(1)},\; L^{(1)},
+    \;\ldots\;,
+    \kappa_s^{(n)},\; \kappa_e^{(n)},\; L^{(n)}
+  \bigr]}_{\text{4n+1 values}},
+  \label{eq:param_vector}
+\end{equation}
+where $\ell_0 \geq 0$ is the (optional) straight leading segment length,
+$(\kappa_s^{(i)}, \kappa_e^{(i)})$ are the start and end curvatures of arc
+$i$, and $L^{(i)} > 0$ is its arc length.
+
+\subsubsection{Composite Objective Function}
+\label{sec:objective}
+
+The fitting quality is measured by a weighted composite objective function
+$J(\mathbf{p})$:
+\begin{equation}
+  J(\mathbf{p}) =
+    w_{\text{pos}}\,E_{\text{pos}}
+  + w_{\theta}\,    E_{\theta}
+  + w_{\kappa}\,    E_{\kappa}
+  + w_{\text{flip}}\,E_{\text{flip}}
+  + w_{\dot\kappa}\, E_{\dot\kappa}
+  + w_{\text{G}^2}\, E_{\text{G}^2}
+  + w_{L_\text{min}}\,E_{L_\text{min}}
+  + w_{L}\,          E_{L}
+  + w_{\kappa_0}\,  E_{\kappa_0}
+  + w_{\kappa_n}\,  E_{\kappa_n}
+  + w_{\text{sym}}\, E_{\text{sym}},
+  \label{eq:objective}
+\end{equation}
+with each term defined as follows.
+
+\paragraph{Endpoint errors.}
+The path is integrated from $\mathbf{q}_s$; let $\hat{\mathbf{q}}_e$ be the
+resulting endpoint.  Then
+\begin{align}
+  E_{\text{pos}} &= (x_e - \hat{x}_e)^2 + (y_e - \hat{y}_e)^2, \\
+  E_{\theta}     &= \bigl(\angle(\theta_e - \hat{\theta}_e)\bigr)^2,
+\end{align}
+where $\angle(\cdot)$ wraps an angle difference to $(-\pi, \pi]$.
+
+\paragraph{Curvature bound.}
+\begin{equation}
+  E_{\kappa} = \sum_{i=1}^n
+    \max\bigl(0,\; |\kappa_s^{(i)}| - \kappa_{\max}\bigr)^2
+  + \max\bigl(0,\; |\kappa_e^{(i)}| - \kappa_{\max}\bigr)^2.
+\end{equation}
+
+\paragraph{Sign-flip penalty.}
+Each adjacent pair of arcs with opposite curvature signs incurs a penalty:
+\begin{equation}
+  E_{\text{flip}} = \sum_{i=1}^{n-1}
+    \max\bigl(0,\; -\sgn(\kappa_e^{(i)}) \cdot \sgn(\kappa_s^{(i+1)})\bigr).
+\end{equation}
+
+\paragraph{Curvature rate.}
+\begin{equation}
+  E_{\dot\kappa} = \sum_{i=1}^n
+    \left(\frac{\kappa_e^{(i)} - \kappa_s^{(i)}}{L^{(i)}}\right)^2.
+\end{equation}
+
+\paragraph{G$^2$ continuity.}
+\begin{equation}
+  E_{\text{G}^2} = \sum_{i=1}^{n-1}
+    \bigl(\kappa_e^{(i)} - \kappa_s^{(i+1)}\bigr)^2.
+\end{equation}
+
+\paragraph{Minimum segment length.}
+\begin{equation}
+  E_{L_\text{min}} = \sum_{i=1}^n
+    \max\bigl(0,\; L_{\min} - L^{(i)}\bigr)^2.
+\end{equation}
+
+\paragraph{Total path length.}
+\begin{equation}
+  E_{L} = \ell_0 + \sum_{i=1}^n L^{(i)}.
+\end{equation}
+
+\paragraph{Boundary curvature.}
+\begin{align}
+  E_{\kappa_0} &= \bigl(\kappa_s^{(1)}\bigr)^2, &
+  E_{\kappa_n} &= \bigl(\kappa_e^{(n)}\bigr)^2.
+\end{align}
+
+\paragraph{Symmetry.}
+When the task is mirror-symmetric (start and end poses are reflections of each
+other), the symmetry penalty penalizes deviation from the symmetric solution.
+
+The default weights (from \texttt{PlanObjective::recommended()}) are
+summarised in \cref{tab:weights}.
+
+\begin{table}[htb]
+  \centering
+  \caption{Default objective weights from \texttt{PlanObjective::recommended()}.}
+  \label{tab:weights}
+  \begin{tabular}{llr}
+    \toprule
+    Weight symbol & Code name & Default value \\
+    \midrule
+    $w_{\text{pos}}$    & \texttt{w\_end\_pos}         & 10.0 \\
+    $w_{\theta}$        & \texttt{w\_end\_angle}       & 5.0  \\
+    $w_{\kappa}$        & \texttt{w\_max\_kappa}       & 5.0  \\
+    $w_{\text{flip}}$   & \texttt{w\_sign\_flips}      & 0.5  \\
+    $w_{\dot\kappa}$    & \texttt{w\_kappa\_rate}      & 0.1  \\
+    $w_{\text{G}^2}$    & \texttt{w\_g2}               & 1.0  \\
+    $w_{L_\text{min}}$  & \texttt{w\_min\_seg\_len}    & 10.0 \\
+    $w_{L}$             & \texttt{w\_total\_length}    & 0.001 \\
+    $w_{\kappa_0}$      & \texttt{w\_kappa\_start\_zero} & 0.0 \\
+    $w_{\kappa_n}$      & \texttt{w\_kappa\_end\_zero}   & 0.0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{The Nelder--Mead Simplex Method}
+\label{sec:nelder_mead}
+
+\subsubsection{Mathematical Background}
+
+The Nelder--Mead method~\cite{nelder1965simplex} is a derivative-free
+minimization algorithm for functions of $n$ real variables. It maintains a
+\emph{simplex} of $n + 1$ vertices $\{\mathbf{x}^{(1)}, \ldots, \mathbf{x}^{(n+1)}\}$
+in $\mathbb{R}^n$ and iteratively replaces the worst vertex by a new point
+constructed from reflections, expansions, contractions, or a global shrink.
+
+Let the vertices be sorted so that
+$J(\mathbf{x}^{(1)}) \leq J(\mathbf{x}^{(2)}) \leq \cdots \leq J(\mathbf{x}^{(n+1)})$,
+and define the centroid of all vertices except the worst:
+\begin{equation}
+  \bar{\mathbf{x}} = \frac{1}{n} \sum_{i=1}^{n} \mathbf{x}^{(i)}.
+\end{equation}
+The algorithm then tests four candidate points:
+\begin{align}
+  \mathbf{x}_r &= \bar{\mathbf{x}} + \alpha(\bar{\mathbf{x}} - \mathbf{x}^{(n+1)})
+    & &\text{(reflection, }\alpha = 1\text{)}, \\
+  \mathbf{x}_e &= \bar{\mathbf{x}} + \gamma(\mathbf{x}_r - \bar{\mathbf{x}})
+    & &\text{(expansion, }\gamma = 2\text{)}, \\
+  \mathbf{x}_{c,o} &= \bar{\mathbf{x}} + \rho(\mathbf{x}_r - \bar{\mathbf{x}})
+    & &\text{(outside contraction, }\rho = 0.5\text{)}, \\
+  \mathbf{x}_{c,i} &= \bar{\mathbf{x}} + \rho(\mathbf{x}^{(n+1)} - \bar{\mathbf{x}})
+    & &\text{(inside contraction, }\rho = 0.5\text{)}.
+\end{align}
+If none of the contractions improve the simplex, a global \emph{shrink} is
+performed:
+\begin{equation}
+  \mathbf{x}^{(i)} \leftarrow \mathbf{x}^{(1)} + \sigma(\mathbf{x}^{(i)} - \mathbf{x}^{(1)}),
+  \quad i = 2, \ldots, n+1,
+  \qquad \sigma = 0.5.
+\end{equation}
+
+\subsubsection{Pseudocode}
+
+\begin{algorithm}[H]
+  \caption{Nelder--Mead Simplex Minimisation}
+  \label{alg:nelder_mead}
+  \begin{algorithmic}[1]
+    \Require{objective $J$, initial point $\mathbf{x}_0$, max evaluations $T$}
+    \Ensure{approximate minimizer $\mathbf{x}^*$}
+    \State Construct initial simplex: $\mathbf{x}^{(1)} \gets \mathbf{x}_0$;
+           for $i = 2,\ldots,n+1$: $\mathbf{x}^{(i)} \gets \mathbf{x}_0 + \delta \mathbf{e}_{i-1}$
+    \State Evaluate $J(\mathbf{x}^{(i)})$ for all $i$; sort vertices
+    \Repeat
+      \State Compute centroid $\bar{\mathbf{x}}$ of best $n$ vertices
+      \State $\mathbf{x}_r \gets \bar{\mathbf{x}} + \alpha(\bar{\mathbf{x}} - \mathbf{x}^{(n+1)})$
+        \Comment{reflect}
+      \If{$J(\mathbf{x}^{(1)}) \leq J(\mathbf{x}_r) < J(\mathbf{x}^{(n)})$}
+        \State Replace $\mathbf{x}^{(n+1)} \gets \mathbf{x}_r$
+      \ElsIf{$J(\mathbf{x}_r) < J(\mathbf{x}^{(1)})$}
+        \State $\mathbf{x}_e \gets \bar{\mathbf{x}} + \gamma(\mathbf{x}_r - \bar{\mathbf{x}})$
+          \Comment{expand}
+        \If{$J(\mathbf{x}_e) < J(\mathbf{x}_r)$}
+          \State $\mathbf{x}^{(n+1)} \gets \mathbf{x}_e$
+        \Else
+          \State $\mathbf{x}^{(n+1)} \gets \mathbf{x}_r$
+        \EndIf
+      \Else
+        \If{$J(\mathbf{x}_r) < J(\mathbf{x}^{(n+1)})$}
+          \State $\mathbf{x}^{(n+1)} \gets \rho\,\mathbf{x}_r + (1-\rho)\bar{\mathbf{x}}$
+            \Comment{outside contraction}
+        \Else
+          \State $\mathbf{x}^{(n+1)} \gets \rho\,\mathbf{x}^{(n+1)} + (1-\rho)\bar{\mathbf{x}}$
+            \Comment{inside contraction}
+        \EndIf
+        \If{no improvement}
+          \ForAll{$i = 2,\ldots,n+1$}
+            $\mathbf{x}^{(i)} \gets \mathbf{x}^{(1)} + \sigma(\mathbf{x}^{(i)} - \mathbf{x}^{(1)})$
+          \EndFor
+          \Comment{shrink}
+        \EndIf
+      \EndIf
+      \State Sort vertices by $J$
+    \Until{$T$ evaluations exhausted}
+    \State \Return $\mathbf{x}^{(1)}$
+  \end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Use in the Library}
+
+The library runs 500 objective evaluations per \texttt{step()} call.  The
+initial simplex is constructed around a random starting point $\mathbf{x}_0$,
+drawn from a lightweight linear congruential generator (LCG) seeded with a
+fixed value for reproducibility.  The random initialisation is crucial: the
+objective landscape is non-convex and highly multi-modal, so different starting
+simplices explore different basins of attraction.
+
+\subsection{Covariance Matrix Adaptation Evolution Strategy (CMA-ES)}
+\label{sec:cma_es}
+
+\subsubsection{Mathematical Background}
+
+CMA-ES~\cite{hansen2001cmaes} is a population-based derivative-free
+optimisation algorithm that maintains a multivariate Gaussian distribution
+$\mathcal{N}(\mathbf{m}, \sigma^2 \mathbf{C})$ over the search space. In each
+generation it:
+\begin{enumerate}
+  \item Samples $\lambda$ candidate solutions
+        $\mathbf{x}_k \sim \mathcal{N}(\mathbf{m}, \sigma^2 \mathbf{C})$,
+        $k = 1, \ldots, \lambda$;
+  \item Evaluates $J(\mathbf{x}_k)$ for each candidate;
+  \item Updates the mean $\mathbf{m}$, step size $\sigma$, and covariance
+        matrix $\mathbf{C}$ based on the $\mu$ best candidates.
+\end{enumerate}
+The default population size is $\lambda = 4 + \lfloor 3 \ln n \rfloor$ and the
+number of parents is $\mu = \lfloor \lambda / 2 \rfloor$.
+
+\subsubsection{Mean Update}
+
+The new mean is a weighted average of the $\mu$ best candidates:
+\begin{equation}
+  \mathbf{m}' = \sum_{i=1}^{\mu} w_i \mathbf{x}_{i:\lambda},
+  \label{eq:cmaes_mean}
+\end{equation}
+where $\mathbf{x}_{i:\lambda}$ is the $i$-th best candidate (sorted by
+objective value) and $w_i \propto \ln(\mu + \tfrac{1}{2}) - \ln(i) > 0$ are
+positive weights summing to 1.
+
+\subsubsection{Step-Size Control (Cumulative Step-Size Adaptation)}
+
+The step size $\sigma$ is adapted via an evolution path
+$\mathbf{p}_\sigma \in \mathbb{R}^n$:
+\begin{align}
+  \mathbf{p}_\sigma' &= (1 - c_\sigma)\mathbf{p}_\sigma
+    + \sqrt{c_\sigma(2-c_\sigma)\mu_w}\,
+      \mathbf{C}^{-1/2}\frac{\mathbf{m}' - \mathbf{m}}{\sigma}, \\
+  \sigma' &= \sigma \exp\!\left(\frac{c_\sigma}{d_\sigma}
+    \left(\frac{\|\mathbf{p}_\sigma\|}{\mathbb{E}\|\mathcal{N}(0,I)\|} - 1\right)\right),
+\end{align}
+where $c_\sigma$, $d_\sigma$, and $\mu_w = 1/\sum w_i^2$ are constants set
+by the recommended CMA-ES hyper-parameters.
+
+\subsubsection{Covariance Matrix Adaptation}
+
+The covariance matrix $\mathbf{C}$ is updated via a rank-1 update (evolution
+path $\mathbf{p}_c$) and a rank-$\mu$ update:
+\begin{align}
+  \mathbf{p}_c' &= (1 - c_c)\mathbf{p}_c
+    + h_\sigma \sqrt{c_c(2-c_c)\mu_w}\,
+      \frac{\mathbf{m}' - \mathbf{m}}{\sigma}, \\
+  \mathbf{C}' &= (1 - c_1 - c_\mu)\mathbf{C}
+    + c_1 \mathbf{p}_c' (\mathbf{p}_c')^\top
+    + c_\mu \sum_{i=1}^{\mu} w_i
+        \left(\frac{\mathbf{x}_{i:\lambda} - \mathbf{m}}{\sigma}\right)
+        \left(\frac{\mathbf{x}_{i:\lambda} - \mathbf{m}}{\sigma}\right)^\top,
+  \label{eq:cmaes_cov}
+\end{align}
+where $c_c$, $c_1$, $c_\mu$, and $h_\sigma$ are standard CMA-ES constants.
+
+\subsubsection{Pseudocode}
+
+\begin{algorithm}[H]
+  \caption{CMA-ES (one generation)}
+  \label{alg:cmaes}
+  \begin{algorithmic}[1]
+    \Require{objective $J$, current distribution $(\mathbf{m}, \sigma, \mathbf{C}, \mathbf{p}_\sigma, \mathbf{p}_c, \text{path count})$}
+    \Ensure{updated distribution}
+    \State Sample $\lambda$ candidates:
+           $\mathbf{x}_k \gets \mathbf{m} + \sigma\,\mathbf{B}\mathbf{D}\mathbf{z}_k$,\;
+           $\mathbf{z}_k \sim \mathcal{N}(0,\mathbf{I})$
+    \State Evaluate and sort: $J(\mathbf{x}_{1:\lambda}) \leq \cdots \leq J(\mathbf{x}_{\lambda:\lambda})$
+    \State Update mean: $\mathbf{m}' \gets \sum_{i=1}^{\mu} w_i\,\mathbf{x}_{i:\lambda}$
+    \State Update $\mathbf{p}_\sigma$ and step size $\sigma$
+           \Comment{cumulative step-size adaptation}
+    \State Update $\mathbf{p}_c$
+           \Comment{cumulative covariance path}
+    \State Update covariance $\mathbf{C}$
+           \Comment{rank-1 + rank-$\mu$ update}
+    \State Decompose $\mathbf{C} = \mathbf{B}\mathbf{D}^2\mathbf{B}^\top$
+           \Comment{eigendecomposition (periodically)}
+    \State \Return updated $(\mathbf{m}', \sigma', \mathbf{C}', \mathbf{p}_\sigma', \mathbf{p}_c')$
+  \end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Use in the Library}
+
+CMA-ES is created via \texttt{FitState::cma\_es()} and selected at run time
+(in the interactive demo) by pressing \textbf{O}.  It is generally more robust
+than Nelder-Mead on high-dimensional or rugged objective landscapes (e.g.,
+4-arc fits with $4 \times 4 + 1 = 17$ parameters), at the cost of requiring
+more objective evaluations per generation.
+
+\subsubsection{Comparison of Solvers}
+
+\begin{table}[htb]
+  \centering
+  \caption{Comparison of Nelder-Mead and CMA-ES for clothoid fitting.}
+  \label{tab:solver_comparison}
+  \begin{tabular}{lll}
+    \toprule
+    Property                    & Nelder-Mead          & CMA-ES \\
+    \midrule
+    Evaluations per \texttt{step()} & $\approx 500$     & $\lambda$ per generation \\
+    Population size             & $n+1$ (simplex)      & $\lambda = 4 + \lfloor 3\ln n\rfloor$ \\
+    Memory ($n$ parameters)     & $\mathcal{O}(n)$     & $\mathcal{O}(n^2)$ \\
+    Best for                    & 1--2 arcs, simple landscapes & 3+ arcs, non-convex \\
+    Convergence guarantee       & Local minimum        & Global minimum (in expectation) \\
+    Crate feature               & \texttt{nelder-mead} & \texttt{cma-es} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Incremental Fitting and Segment Escalation}
+\label{sec:incremental}
+
+A key challenge in clothoid path fitting is that the number of segments $n$
+required to connect two arbitrary poses is not known a priori. The
+\texttt{DefaultPlanner} handles this via a \emph{segment escalation}
+heuristic:
+
+\begin{algorithm}[H]
+  \caption{Incremental segment escalation}
+  \label{alg:incremental}
+  \begin{algorithmic}[1]
+    \Require{start pose $\mathbf{q}_s$, end pose $\mathbf{q}_e$, config (max segments, tolerances)}
+    \Ensure{best fitting path found so far}
+    \State $n \gets 1$; restart\_count $\gets 0$; best $\gets \varnothing$
+    \Repeat
+      \State Sample random $\mathbf{x}_0 \in \mathbb{R}^{4n+1}$ from LCG
+      \State $\mathbf{p}^* \gets \text{Minimize}(J(\cdot, n), \mathbf{x}_0, 500)$
+      \State Compute errors $(e_{\text{pos}}, e_\theta)$ from $\mathbf{p}^*$
+      \If{$e_{\text{pos}} < \epsilon_{\text{pos}}$ and $e_\theta < \epsilon_\theta$}
+        \If{$J(\mathbf{p}^*) <  J(\text{best})$ or best $= \varnothing$}
+          \State best $\gets \mathbf{p}^*$
+        \EndIf
+      \EndIf
+      \State restart\_count $\gets$ restart\_count $+ 1$
+      \If{restart\_count $\geq 200$}
+        \State $n \gets (n \bmod n_{\max}) + 1$; restart\_count $\gets 0$
+      \EndIf
+    \Until{user interrupts or new pose received}
+    \State \Return best
+  \end{algorithmic}
+\end{algorithm}
+
+The LCG-based random initialisation ensures that consecutive restarts explore
+different parts of the search space, increasing the probability of escaping
+local minima.  After 200 failed restarts at segment count $n$, the count
+escalates cyclically: $1 \to 2 \to \cdots \to n_{\max} \to 1$.
+
+\subsection{Rust API Summary}
+
+\begin{lstlisting}[language=Rust, caption={Clothoid path fitting API}]
+use clothoid::fit::{FitState, FitConfig};
+use clothoid::optimizer::Pose;
+
+// Create a fitter (Nelder-Mead by default)
+let mut fitter = FitState::new();
+
+// Define start and end poses (x, y, heading in radians)
+let start = Pose::new(-3.0, 0.0, 0.0);
+let end   = Pose::new( 3.0, 0.0, std::f64::consts::FRAC_PI_2);
+
+let config = FitConfig::default();
+
+// Run one iteration (call repeatedly in a loop)
+let (exploration, best) = fitter.step(&start, &end, &config);
+
+if let Some(fit) = best {
+    println!("pos_error  = {:.4}", fit.pos_error);
+    println!("angle_error = {:.4}", fit.angle_error);
+    println!("n_segments  = {}", fit.n_clothoids);
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=Rust, caption={Switching to CMA-ES}]
+// CMA-ES is more robust for complex paths
+let mut fitter = FitState::cma_es();
+\end{lstlisting}

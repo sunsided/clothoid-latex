@@ -1,0 +1,158 @@
+\documentclass[12pt, a4paper, oneside]{article}
+
+% ── Encoding & language ────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+
+% ── Page geometry ──────────────────────────────────────────────────────────────
+\usepackage[left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm]{geometry}
+
+% ── Mathematics ───────────────────────────────────────────────────────────────
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{mathtools}
+
+% ── Fonts ─────────────────────────────────────────────────────────────────────
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% ── Graphics & TikZ ───────────────────────────────────────────────────────────
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, calc, decorations.pathreplacing, decorations.markings,
+                patterns, shapes.geometric, positioning, math}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{pgfplotstable}
+
+% ── Algorithms & Code ─────────────────────────────────────────────────────────
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{xcolor}
+
+% ── Tables & floats ───────────────────────────────────────────────────────────
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{caption}
+\usepackage{subcaption}
+
+% ── References & links ────────────────────────────────────────────────────────
+\usepackage{varioref}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cleveref}
+
+% ── Bibliography ──────────────────────────────────────────────────────────────
+\usepackage{csquotes}
+\usepackage[backend=biber, style=numeric, sorting=nyt, maxnames=4]{biblatex}
+\addbibresource{references.bib}
+
+% ── Colours ───────────────────────────────────────────────────────────────────
+\definecolor{clothoidblue}{RGB}{31, 119, 180}
+\definecolor{clothoidred}{RGB}{214, 39, 40}
+\definecolor{clothoidgreen}{RGB}{44, 160, 44}
+\definecolor{clothoidorange}{RGB}{255, 127, 14}
+\definecolor{codebg}{RGB}{248, 248, 248}
+\definecolor{codecomment}{RGB}{106, 153, 85}
+\definecolor{codekeyword}{RGB}{86, 156, 214}
+\definecolor{codestring}{RGB}{206, 145, 120}
+
+% ── Listings style (Rust-like) ────────────────────────────────────────────────
+\lstdefinelanguage{Rust}{
+  keywords={fn, let, pub, struct, impl, use, mod, trait, where, for, in,
+            self, Self, return, if, else, match, enum, const, type, mut,
+            true, false, Some, None, Ok, Err, usize, f64, f32, bool,
+            Vec, Box, Result, Option},
+  keywordstyle=\color{codekeyword}\bfseries,
+  comment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  commentstyle=\color{codecomment}\itshape,
+  stringstyle=\color{codestring},
+  morestring=[b]",
+  sensitive=true,
+}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\small\ttfamily,
+  breaklines=true,
+  captionpos=b,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{gray!40},
+  keepspaces=true,
+  numbers=left,
+  numbersep=8pt,
+  numberstyle=\tiny\color{gray},
+  showstringspaces=false,
+  tabsize=4,
+  extendedchars=true,
+  literate={°}{{\ensuremath{^\circ}}}1,
+}
+
+% ── Math helpers ──────────────────────────────────────────────────────────────
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\fresC}{\ensuremath{C}}
+\newcommand{\fresS}{\ensuremath{S}}
+\DeclareMathOperator{\sgn}{sgn}
+
+% ── Theorem-like environments ─────────────────────────────────────────────────
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{remark}{Remark}[section]
+
+% ── Document metadata ─────────────────────────────────────────────────────────
+\title{%
+  \textbf{Clothoids: Mathematical Foundation and Implementation}\\[0.5em]
+  \large A Technical Reference for the \texttt{clothoid} Rust Crate
+}
+\author{Markus Mayer}
+\date{\today}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+  A \emph{clothoid} --- also known as an Euler spiral or Cornu spiral --- is a
+  plane curve whose curvature increases linearly with arc length. This property
+  makes clothoids indispensable wherever smooth transitions between straight and
+  curved motion are required: railway track design, highway layout, CNC
+  toolpath generation, and autonomous vehicle path planning.
+
+  This document provides a self-contained technical reference for the
+  \texttt{clothoid} Rust library~\cite{clothoidrs2024}. It covers the
+  mathematical foundations (Fresnel integrals, parametric equations, curvature
+  properties), provides three TikZ visualizations of the curve, documents the
+  path-trait abstractions (sampling, Frenet frame, curvature), and explains the
+  two derivative-free optimization solvers --- Nelder-Mead and CMA-ES --- used
+  for clothoid path fitting, including their mathematical background and
+  algorithmic pseudocode.
+\end{abstract}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ── Chapters ──────────────────────────────────────────────────────────────────
+\input{chapters/01_introduction}
+\newpage
+\input{chapters/02_mathematical_foundation}
+\newpage
+\input{chapters/03_visualizations}
+\newpage
+\input{chapters/04_path_traits}
+\newpage
+\input{chapters/05_solvers}
+
+% ── Bibliography ──────────────────────────────────────────────────────────────
+\newpage
+\printbibliography[heading=bibintoc]
+
+\end{document}

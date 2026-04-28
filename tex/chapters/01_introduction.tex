@@ -1,0 +1,126 @@
+% ──────────────────────────────────────────────────────────────────────────────
+% Chapter 1: Introduction
+% ──────────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+\label{sec:introduction}
+
+\subsection{What Is a Clothoid?}
+\label{sec:what_is_clothoid}
+
+A \textbf{clothoid} is a plane curve characterised by a single elegant
+property: its curvature $\kappa$ varies \emph{linearly} with arc length $s$.
+That is,
+\begin{equation}
+  \kappa(s) = \frac{s}{a^2},
+  \label{eq:curvature_linear}
+\end{equation}
+where $a > 0$ is a positive real parameter that controls the ``tightness'' of
+the spiral. Larger values of $a$ produce gentler, more open curves; smaller
+values yield tighter spirals.
+
+The same curve appears in the literature under several names:
+\begin{itemize}
+  \item \textbf{Clothoid} or \textbf{Clothoide} --- the most common engineering
+        term, originating from the Greek \textit{kloth\={o}} (to spin).
+  \item \textbf{Euler spiral} --- in honor of Leonhard Euler, who studied the
+        curve analytically in 1744.
+  \item \textbf{Cornu spiral} --- after Marie Alfred Cornu, who rediscovered and
+        tabulated it in 1874 while studying optical diffraction~\cite{cornu1874note}.
+\end{itemize}
+
+\begin{definition}[Clothoid]
+  A \emph{clothoid} with parameter $a > 0$ is the plane curve
+  $\gamma\colon \mathbb{R} \to \mathbb{R}^2$ given by
+  \begin{equation}
+    \gamma(s) = \begin{pmatrix} x(s) \\ y(s) \end{pmatrix}
+              = \begin{pmatrix}
+                  \displaystyle\int_0^s \cos\!\left(\frac{t^2}{2a^2}\right) \dd t \\[1.2em]
+                  \displaystyle\int_0^s \sin\!\left(\frac{t^2}{2a^2}\right) \dd t
+                \end{pmatrix},
+    \label{eq:clothoid_def}
+  \end{equation}
+  where $s$ is the arc length measured from the origin.
+\end{definition}
+
+The curve starts at the origin with zero curvature (tangent along the positive
+$x$-axis) and curls inward with ever-increasing curvature as $s$ grows. When
+extended to negative arc-length values the curve curls in the opposite
+direction, forming the characteristic double-spiral shape known as the
+\emph{Cornu spiral} (see \cref{sec:visualizations}).
+
+\subsection{Historical Background}
+\label{sec:history}
+
+The mathematical groundwork was laid by Euler in the 18th century, but the
+curve gained engineering significance in the 19th century with the rapid
+expansion of railways. James Bernoulli had earlier studied the elastica---a
+closely related problem---and the connection between the two highlights how
+widely the clothoid appears in mechanics and physics.
+
+Cornu's 1874 work linked the spiral to wave optics via the \emph{Fresnel
+integrals}, which are the mathematical building blocks of the clothoid
+parametrisation (see \cref{sec:fresnel_integrals}). The Fresnel integrals were
+named after Augustin-Jean Fresnel, who had introduced them in 1818 in the
+context of diffraction theory~\cite{abramowitz1964handbook}.
+
+\subsection{Applications}
+\label{sec:applications}
+
+The linear curvature property of the clothoid is precisely what is needed
+whenever a path must transition smoothly from a section of zero curvature
+(straight line) to a section of constant curvature (circular arc), or between
+two circular arcs of different radii. This constraint arises in a surprising
+variety of domains:
+
+\paragraph{Railway and highway engineering.}
+A train or car travelling at constant speed along a circular arc experiences a
+constant centripetal acceleration. If the track suddenly changes from straight
+to curved, the lateral acceleration jumps instantaneously---which is
+uncomfortable and potentially unsafe. Inserting a clothoid \emph{transition
+curve} between the straight section and the circle causes the acceleration to
+ramp up linearly, which passengers perceive as a smooth
+transition~\cite{labarre2012railway, baass1984use}.
+
+\paragraph{Autonomous vehicle path planning.}
+A vehicle with Ackermann (front-wheel) steering has a minimum turning radius
+determined by its wheelbase. Clothoid segments allow planners to construct
+paths that are \emph{drivable}: curvature never exceeds the vehicle's physical
+limit, and the curvature rate (how fast the steering wheel must turn) remains
+bounded~\cite{wilde2009clothoid}.
+
+\paragraph{CNC toolpath generation.}
+Numerical control systems that command a physical spindle or laser head must
+respect acceleration limits in each axis. Clothoid blending between linear
+moves ensures that the commanded acceleration profile is smooth (G$^2$
+continuity), reducing vibration and improving surface quality~\cite{walton2005quintic}.
+
+\paragraph{Computer-aided geometric design.}
+Fair curves in industrial design---ship hulls, car bodies, aerofoil
+fairings---are characterised by monotone curvature variation. A clothoid
+segment, or a spline composed of clothoid arcs, inherently satisfies this
+fairness criterion.
+
+\paragraph{Optics and diffraction.}
+The Cornu spiral arises directly in the computation of Fresnel diffraction
+patterns at a straight edge. The intensity at a point in the diffracted field
+is proportional to the squared chord length of a segment of the spiral between
+two parameter values.
+
+\subsection{Scope of This Document}
+\label{sec:scope}
+
+The remainder of this document is structured as follows:
+\begin{itemize}
+  \item \Cref{sec:math} derives the parametric equations and Fresnel integral
+        formulation, defines the direction angle and curvature, and discusses
+        the numerical approximation used in the implementation.
+  \item \Cref{sec:visualizations} presents three TikZ visualizations: the full
+        Cornu spiral, a single clothoid arc, and a multi-segment clothoid path.
+  \item \Cref{sec:path_traits} documents the path-trait abstraction layer:
+        sampling at arc-length $s$ or parameter $t \in [0,1]$, the Frenet
+        frame, curvature query, and point projection.
+  \item \Cref{sec:solvers} explains the two optimizers used for clothoid path
+        fitting---Nelder-Mead and CMA-ES---including their mathematical
+        foundations, the composite objective function, and algorithmic
+        pseudocode.
+\end{itemize}
