@@ -283,18 +283,20 @@ a query point.
         at (axis cs:0.95, 1.27) {$s=2.5$};
 
       % Lateral offset decomposition at s=1.5
-      % Query point p = (1.45, 0.65), projection on curve = (1.321, 0.514)
-      % Offset vector = p - gamma(s*) = (0.129, 0.136), d = offset . N
+      % gamma(s*) = (1.321, 0.514), T = (0.431, 0.902), N = (-0.902, 0.431)
+      % Pick p on the normal line through gamma(s*) with d = 0.25:
+      %   p = gamma + 0.25 * N = (1.321 - 0.2255, 0.514 + 0.1078)
+      %     = (1.0955, 0.6218)
+      % Then p - gamma(s*) = d * N exactly (orthogonal to T), so the
+      % orange arrow lies strictly along the normal direction.
       \addplot[only marks, mark=*, mark size=2.5pt, color=clothoidorange]
-        coordinates {(1.45, 0.65)};
-      \node[font=\footnotesize, above right, color=clothoidorange]
-        at (axis cs:1.45, 0.65) {$\mathbf{p}$};
-      \draw[dashed, color=clothoidorange, line width=0.8pt]
-        (axis cs:1.321, 0.514) -- (axis cs:1.45, 0.65);
+        coordinates {(1.0955, 0.6218)};
+      \node[font=\footnotesize, above left, color=clothoidorange]
+        at (axis cs:1.0955, 0.6218) {$\mathbf{p}$};
       \draw[-{Stealth[length=5pt]}, color=clothoidorange, line width=1.0pt]
-        (axis cs:1.321, 0.514) -- (axis cs:1.386, 0.583);
-      \node[font=\footnotesize, right, color=clothoidorange]
-        at (axis cs:1.39, 0.59) {$d\,\mathbf{N}$};
+        (axis cs:1.321, 0.514) -- (axis cs:1.0955, 0.6218);
+      \node[font=\footnotesize, below left, color=clothoidorange]
+        at (axis cs:1.21, 0.57) {$d\,\mathbf{N}$};
 
     \end{axis}
   \end{tikzpicture}
