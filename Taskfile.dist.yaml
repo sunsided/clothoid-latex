@@ -79,7 +79,7 @@ tasks:
     cmds:
       - |
         echo "==> Building PDF inside Docker …"
-        docker run --rm -v "$(pwd)/{{.TEX_DIR}}:/workspace" {{.DOCKER_IMAGE}}
+        docker run --rm -v "$(pwd)/{{.TEX_DIR}}:/work" {{.DOCKER_IMAGE}}
         echo "==> Done: {{.TEX_DIR}}/{{.OUTPUT_PDF}}"
 
   clean:
